@@ -1,0 +1,71 @@
+{% extends "layout.html" %}
+{% from "_icons.html" import icon %}
+
+{% block title %}Archives — feuilles de présence{% endblock %}
+
+{% block content %}
+<div class="header-with-actions">
+    <div>
+        <h1 style="margin:0"><span class="with-icon">{{ icon("archive", 20) }} Archives des feuilles</span></h1>
+        <p class="muted" style="margin:4px 0 0">
+            Saisons précédentes (septembre → août). Saison en cours : {{ current_season_year }}–{{ current_season_year + 1 }}.
+        </p>
+    </div>
+    <div class="action-group">
+        <a class="btn btn-outline" href="{{ url_for('courses') }}">Retour aux cours</a>
+        <a class="btn btn-primary" href="{{ url_for('courses_attendance_sheets', year=current_season_year) }}">
+            <span class="with-icon">{{ icon("printer", 16) }} Saison en cours</span>
+        </a>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+    <h2 style="margin-top:0;font-size:16px">Saison précédente</h2>
+    <p class="muted" style="margin:0 0 14px">
+        Archiver / consulter les feuilles de septembre {{ previous_season_year }} à août {{ previous_season_year + 1 }}.
+    </p>
+    <a
+        class="btn btn-primary"
+        href="{{ url_for('courses_attendance_sheets', year=previous_season_year) }}"
+        aria-label="Ouvrir les feuilles archivées {{ previous_season_year }}-{{ previous_season_year + 1 }}"
+    >
+        <span class="with-icon">{{ icon("archive", 16) }} Ouvrir l’archive {{ previous_season_year }}–{{ previous_season_year + 1 }}</span>
+    </a>
+</div>
+
+{% if seasons %}
+<div class="card">
+    <h2 style="margin-top:0;font-size:16px">Toutes les archives</h2>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+        {% for season in seasons %}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)">
+            <div>
+                <strong>Saison {{ season }}–{{ season + 1 }}</strong>
+                <p class="muted small" style="margin:2px 0 0">Septembre {{ season }} – août {{ season + 1 }}</p>
+            </div>
+            <div class="action-group">
+                <a
+                    class="btn btn-outline btn-sm"
+                    href="{{ url_for('courses_attendance_sheets', year=season) }}"
+                    aria-label="Consulter la saison {{ season }}-{{ season + 1 }}"
+                >
+                    Consulter
+                </a>
+                <a
+                    class="btn btn-outline btn-sm"
+                    href="{{ url_for('courses_attendance_sheets', year=season, format='pdf') }}"
+                    aria-label="Télécharger le PDF de la saison {{ season }}-{{ season + 1 }}"
+                >
+                    PDF
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% else %}
+<div class="card empty-state">
+    <p class="muted">Aucune saison précédente à archiver pour le moment.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -4447,10 +4447,15 @@ _ATTENDANCE_MONTHS_SHORT = [
 ]
 
 
+def _current_season_year(today=None):
+    """Année de début de la saison en cours (septembre → août)."""
+    today = today or date.today()
+    return today.year if today.month >= 9 else today.year - 1
+
+
 def _parse_attendance_year():
     """Année de début de saison (septembre → août) via ?year=2026."""
-    today = date.today()
-    default = today.year if today.month >= 9 else today.year - 1
+    default = _current_season_year()
     raw = (request.args.get('year') or '').strip()
     if re.fullmatch(r'\d{4}', raw):
         year = int(raw)
@@ -4465,11 +4470,42 @@ def _parse_attendance_year():
     return default
 
 
+def _season_bounds(start_year):
+    """Bornes inclusives d'une saison : 1 sept. → 31 août."""
+    return date(start_year, 9, 1), date(start_year + 1, 8, 31)
+
+
 def _season_month_span(start_year):
     """Mois de septembre start_year à août start_year+1, inclus."""
     span = [(start_year, month) for month in range(9, 13)]
     span.extend((start_year + 1, month) for month in range(1, 9))
     return span
+
+
+def _parse_iso_date(raw):
+    raw = (raw or '').strip()
+    if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', raw):
+        return None
+    try:
+        return datetime.strptime(raw, '%Y-%m-%d').date()
+    except ValueError:
+        return None
+
+
+def _parse_attendance_date_range(year):
+    """Période ?from=&to= bornée à la saison ; défaut = début de saison → aujourd'hui (ou fin de saison)."""
+    season_start, season_end = _season_bounds(year)
+    today = date.today()
+    default_end = min(today, season_end) if season_start <= today <= season_end else season_end
+    date_from = _parse_iso_date(request.args.get('from')) or season_start
+    date_to = _parse_iso_date(request.args.get('to')) or default_end
+    if date_from < season_start:
+        date_from = season_start
+    if date_to > season_end:
+        date_to = season_end
+    if date_from > date_to:
+        date_from, date_to = date_to, date_from
+    return date_from, date_to
 
 
 def _course_session_dates(day_of_week, year, month):
@@ -4491,7 +4527,47 @@ def _attendance_filename_slug(text):
     return slug or 'cours'
 
 
-def _attendance_sheet_for(course, year):
+def _attendance_marks_map(course_id, date_from, date_to):
+    """{(archer_id, date): present} pour un cours et une période."""
+    rows = Attendance.query.filter(
+        Attendance.course_id == course_id,
+        Attendance.date >= date_from,
+        Attendance.date <= date_to,
+    ).all()
+    return {(row.archer_id, row.date): bool(row.present) for row in rows}
+
+
+def _attendance_averages(archer_ids, marks, sessions):
+    """Moyenne de présence par archer et globale sur les séances de la période."""
+    session_set = [session for session in sessions if session]
+    by_archer = {}
+    present_total = 0
+    marked_total = 0
+    for archer_id in archer_ids:
+        present = 0
+        marked = 0
+        for session in session_set:
+            key = (archer_id, session)
+            if key not in marks:
+                continue
+            marked += 1
+            if marks[key]:
+                present += 1
+        pct = round((present / marked) * 100) if marked else None
+        by_archer[archer_id] = {
+            'present': present,
+            'marked': marked,
+            'pct': pct,
+        }
+        present_total += present
+        marked_total += marked
+    overall_pct = round((present_total / marked_total) * 100) if marked_total else None
+    return by_archer, overall_pct
+
+
+def _attendance_sheet_for(course, year, date_from=None, date_to=None):
+    if date_from is None or date_to is None:
+        date_from, date_to = _parse_attendance_date_range(year)
     archers = sorted(
         course.archers,
         key=lambda archer: (
@@ -4503,6 +4579,7 @@ def _attendance_sheet_for(course, year):
     day = course.day_of_week
     day_label = _ATTENDANCE_DAYS[day] if day is not None and 0 <= day <= 6 else ''
     months = []
+    period_sessions = []
     for season_year, month in _season_month_span(year):
         sessions = _course_session_dates(day, season_year, month)
         if not sessions:
@@ -4513,12 +4590,27 @@ def _attendance_sheet_for(course, year):
             'short': _ATTENDANCE_MONTHS_SHORT[month],
             'sessions': sessions,
         })
+        for session in sessions:
+            if date_from <= session <= date_to:
+                period_sessions.append(session)
+    marks = _attendance_marks_map(course.id, date_from, date_to)
+    averages, overall_pct = _attendance_averages(
+        [archer.id for archer in archers],
+        marks,
+        period_sessions,
+    )
     return {
         'course': course,
         'archers': archers,
         'months': months,
         'day_label': day_label,
         'blank_rows': 3 if archers else 10,
+        'marks': marks,
+        'averages': averages,
+        'overall_pct': overall_pct,
+        'date_from': date_from,
+        'date_to': date_to,
+        'period_sessions': period_sessions,
     }
 
 
@@ -4540,12 +4632,24 @@ def _attendance_course_ids():
     return ids
 
 
-def _render_attendance_sheets(sheets, year, back_url):
+def _render_attendance_sheets(sheets, year, back_url, date_from=None, date_to=None):
     from urllib.parse import urlencode
+    current_year = _current_season_year()
+    is_archive = year < current_year
     if len(sheets) == 1:
         title = f"Feuille de présence — {sheets[0]['course'].name}"
+    elif is_archive:
+        title = f"Archives — feuilles {year}–{year + 1}"
     else:
         title = f"Feuilles de présence — {year}–{year + 1}"
+    if date_from is None or date_to is None:
+        if sheets:
+            date_from = sheets[0]['date_from']
+            date_to = sheets[0]['date_to']
+        else:
+            date_from, date_to = _parse_attendance_date_range(year)
+    overall_values = [sheet['overall_pct'] for sheet in sheets if sheet.get('overall_pct') is not None]
+    season_overall = round(sum(overall_values) / len(overall_values)) if overall_values else None
     context = {
         'sheets': sheets,
         'year': year,
@@ -4554,6 +4658,11 @@ def _render_attendance_sheets(sheets, year, back_url):
         'back_url': back_url,
         'club_name': 'ANC93',
         'selected_ids': _attendance_course_ids(),
+        'date_from': date_from,
+        'date_to': date_to,
+        'is_archive': is_archive,
+        'current_season_year': current_year,
+        'season_overall': season_overall,
     }
     output_format = (request.args.get('format') or 'html').lower()
     if output_format == 'pdf':
@@ -4586,6 +4695,7 @@ def _render_attendance_sheets(sheets, year, back_url):
     pdf_params['format'] = ['pdf']
     pdf_params.pop('bare', None)
     context['pdf_url'] = request.path + '?' + urlencode(pdf_params, doseq=True)
+    context['archives_url'] = url_for('courses_attendance_archives')
     return render_template('attendance_sheet.html', **context)
 
 
@@ -4595,14 +4705,44 @@ def _render_attendance_sheets(sheets, year, back_url):
 def courses_attendance_sheets():
     """Aperçu imprimable des feuilles de présence de tous les cours actifs."""
     year = _parse_attendance_year()
+    date_from, date_to = _parse_attendance_date_range(year)
     courses_list = Course.query.filter_by(active=True).order_by(Course.day_of_week, Course.start_time).all()
     selected = _attendance_course_ids()
     printing = request.args.get('bare') == '1' or (request.args.get('format') or '').lower() == 'pdf'
     if printing and selected:
         wanted = set(selected)
         courses_list = [course for course in courses_list if course.id in wanted]
-    sheets = [_attendance_sheet_for(course, year) for course in courses_list]
-    return _render_attendance_sheets(sheets, year, url_for('courses'))
+    sheets = [
+        _attendance_sheet_for(course, year, date_from=date_from, date_to=date_to)
+        for course in courses_list
+    ]
+    return _render_attendance_sheets(sheets, year, url_for('courses'), date_from, date_to)
+
+
+@app.route('/courses/feuilles/archives')
+@login_required
+@require_permission('manage_attendance')
+def courses_attendance_archives():
+    """Liste des saisons précédentes (archives), saison = septembre → août."""
+    current_year = _current_season_year()
+    earliest = (
+        db.session.query(func.min(Attendance.date))
+        .scalar()
+    )
+    if earliest is not None:
+        first_year = earliest.year if earliest.month >= 9 else earliest.year - 1
+    else:
+        first_year = current_year - 1
+    first_year = min(first_year, current_year - 1)
+    seasons = list(range(current_year - 1, first_year - 1, -1))
+    if not seasons:
+        seasons = [current_year - 1]
+    return render_template(
+        'attendance_archives.html',
+        seasons=seasons,
+        current_season_year=current_year,
+        previous_season_year=current_year - 1,
+    )
 
 
 @app.route('/course/<int:course_id>/feuille')
@@ -4612,10 +4752,13 @@ def course_attendance_sheet(course_id):
     """Aperçu imprimable de la feuille de présence d'un cours, pour une année."""
     course = Course.query.get_or_404(course_id)
     year = _parse_attendance_year()
+    date_from, date_to = _parse_attendance_date_range(year)
     return _render_attendance_sheets(
-        [_attendance_sheet_for(course, year)],
+        [_attendance_sheet_for(course, year, date_from=date_from, date_to=date_to)],
         year,
         url_for('course_attendance', course_id=course.id),
+        date_from,
+        date_to,
     )
 
 
@@ -4740,11 +4883,45 @@ def remove_archer_from_course(course_id, archer_id):
 def course_attendance(course_id):
     course = Course.query.get_or_404(course_id)
     today = date.today()
-    # Get all attendance records for this course (historical + future)
+    year = _parse_attendance_year()
+    date_from, date_to = _parse_attendance_date_range(year)
     attendance_records = Attendance.query.filter(
         Attendance.course_id == course_id
     ).order_by(Attendance.date.desc()).all()
-    return render_template('course_attendance.html', course=course, attendance_records=attendance_records, today=today)
+    period_records = [
+        record for record in attendance_records
+        if date_from <= record.date <= date_to
+    ]
+    day = course.day_of_week
+    period_sessions = []
+    for season_year, month in _season_month_span(year):
+        for session in _course_session_dates(day, season_year, month):
+            if date_from <= session <= date_to:
+                period_sessions.append(session)
+    marks = {(record.archer_id, record.date): bool(record.present) for record in period_records}
+    archer_ids = [archer.id for archer in course.archers]
+    averages, overall_pct = _attendance_averages(archer_ids, marks, period_sessions)
+    archer_stats = []
+    for archer in sorted(
+        course.archers,
+        key=lambda item: ((item.first_name or '').casefold(), (item.last_name or '').casefold(), item.id),
+    ):
+        stats = averages.get(archer.id, {'present': 0, 'marked': 0, 'pct': None})
+        archer_stats.append({'archer': archer, **stats})
+    return render_template(
+        'course_attendance.html',
+        course=course,
+        attendance_records=period_records,
+        all_records_count=len(attendance_records),
+        today=today,
+        year=year,
+        date_from=date_from,
+        date_to=date_to,
+        overall_pct=overall_pct,
+        archer_stats=archer_stats,
+        period_sessions_count=len(period_sessions),
+        is_archive=year < _current_season_year(),
+    )
 
 @app.route('/course/<int:course_id>/mark_attendance', methods=['POST'])
 @login_required

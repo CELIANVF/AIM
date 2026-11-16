@@ -5,15 +5,81 @@
 {% block title %}Présences - {{ course.name }}{% endblock %}
 
 {% block content %}
-<div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">
+<div style="display:flex;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap">
     <div>
         <h1 style="margin:0"><span class="with-icon">{{ icon("check", 20) }} Présences - {{ course.name }}</span></h1>
-        <p class="muted" style="margin:4px 0 0 0">Gestion de la présence des archers</p>
+        <p class="muted" style="margin:4px 0 0 0">
+            Gestion de la présence des archers
+            {% if is_archive %} — <span class="badge badge-info">Archive {{ year }}–{{ year + 1 }}</span>{% endif %}
+        </p>
     </div>
     <div class="action-group" style="margin-left:auto">
-        <a href="{{ url_for('course_attendance_sheet', course_id=course.id) }}" class="btn btn-outline"><span class="with-icon">{{ icon("printer", 16) }} Imprimer la feuille</span></a>
+        <a href="{{ url_for('course_attendance_sheet', course_id=course.id, year=year) }}?from={{ date_from.isoformat() }}&amp;to={{ date_to.isoformat() }}" class="btn btn-outline"><span class="with-icon">{{ icon("printer", 16) }} Imprimer la feuille</span></a>
+        <a href="{{ url_for('courses_attendance_archives') }}" class="btn btn-outline"><span class="with-icon">{{ icon("archive", 16) }} Archives</span></a>
         <a href="{{ url_for('courses') }}" class="btn btn-outline">← Retour aux cours</a>
     </div>
+</div>
+
+<div class="card" style="margin-bottom:24px">
+    <h2 style="margin-top:0">Moyenne de présence</h2>
+    <form method="get" action="{{ url_for('course_attendance', course_id=course.id) }}" class="filter-bar" style="margin-bottom:16px">
+        <div class="form-group" style="margin:0">
+            <label for="year">Saison</label>
+            <input type="number" id="year" name="year" min="2000" max="2100" value="{{ year }}" required style="width:110px" aria-label="Année de début de saison">
+            <p class="form-help">Début en septembre</p>
+        </div>
+        <div class="form-group" style="margin:0">
+            <label for="from">Du</label>
+            <input type="date" id="from" name="from" value="{{ date_from.isoformat() }}" required aria-label="Date de début">
+        </div>
+        <div class="form-group" style="margin:0">
+            <label for="to">Au</label>
+            <input type="date" id="to" name="to" value="{{ date_to.isoformat() }}" required aria-label="Date de fin">
+        </div>
+        <div class="form-actions" style="margin:0;align-self:end">
+            <button type="submit" class="btn btn-primary">Calculer</button>
+        </div>
+    </form>
+    <p style="margin:0 0 12px">
+        Période du <strong>{{ date_from.strftime('%d/%m/%Y') }}</strong> au <strong>{{ date_to.strftime('%d/%m/%Y') }}</strong>
+        — {{ period_sessions_count }} séance(s) prévue(s)
+        {% if overall_pct is not none %}
+        — moyenne globale
+        <span class="badge badge-{% if overall_pct >= 80 %}success{% elif overall_pct >= 60 %}warning{% else %}danger{% endif %}">{{ overall_pct }}%</span>
+        {% else %}
+        — <span class="muted">aucune présence saisie sur cette période</span>
+        {% endif %}
+    </p>
+    {% if archer_stats %}
+    <div style="overflow-x:auto">
+        <table class="table table-sortable" style="margin:0">
+            <thead>
+                <tr>
+                    <th>Archer</th>
+                    <th data-sort="number">Présences</th>
+                    <th data-sort="number">Séances marquées</th>
+                    <th data-sort="number">Moyenne</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in archer_stats %}
+                <tr>
+                    <td>{{ er.ref_archer(row.archer.id, row.archer.name) }}</td>
+                    <td>{{ row.present }}</td>
+                    <td>{{ row.marked }}</td>
+                    <td>
+                        {% if row.pct is not none %}
+                        <span class="badge badge-{% if row.pct >= 80 %}success{% elif row.pct >= 60 %}warning{% else %}danger{% endif %}">{{ row.pct }}%</span>
+                        {% else %}
+                        <span class="muted">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
 </div>
 
 <div style="display:grid;grid-template-columns:1fr;gap:24px">
@@ -49,7 +115,8 @@
 
     {% if attendance_records %}
     <div class="card">
-        <h2 style="margin-top:0">Historique des présences</h2>
+        <h2 style="margin-top:0">Historique sur la période</h2>
+        <p class="muted small" style="margin-top:0">{{ attendance_records|length }} enregistrement(s) affiché(s){% if all_records_count > attendance_records|length %} sur {{ all_records_count }} au total{% endif %}.</p>
         <div style="overflow-x:auto">
             <table class="table table-sortable" style="margin:0">
                 <thead>

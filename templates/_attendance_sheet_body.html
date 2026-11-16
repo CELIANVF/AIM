@@ -32,15 +32,29 @@
         font-size: 14px;
         font-weight: 700;
         white-space: nowrap;
+        text-align: right;
+    }
+    .attendance-sheet__archive-tag {
+        display: block;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #666;
+        margin-bottom: 2px;
     }
     .attendance-sheet__meta,
     .attendance-sheet__notes,
     .attendance-sheet__hint,
-    .attendance-sheet__empty {
+    .attendance-sheet__empty,
+    .attendance-sheet__avg {
         margin: 0 0 8px;
     }
     .attendance-sheet__notes,
     .attendance-sheet__hint { color: #444; }
+    .attendance-sheet__avg {
+        font-weight: 700;
+    }
     .attendance-sheet table {
         width: 100%;
         border-collapse: collapse;
@@ -61,12 +75,18 @@
         text-align: center;
     }
     .attendance-sheet td { height: 16px; }
-    .attendance-sheet .col-n { width: 4%; text-align: center; }
+    .attendance-sheet .col-n { width: 3.5%; text-align: center; }
     .attendance-sheet .col-name {
-        width: 16%;
+        width: 14%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+    .attendance-sheet .col-avg {
+        width: 5%;
+        text-align: center;
+        font-weight: 700;
+        font-size: 8px;
     }
     .attendance-sheet .col-month {
         font-size: 8px;
@@ -81,6 +101,9 @@
         font-size: 7px;
         font-weight: 600;
     }
+    .attendance-sheet .col-tick.is-present { color: #166534; }
+    .attendance-sheet .col-tick.is-absent { color: #991b1b; }
+    .attendance-sheet .col-tick.is-out { background: #f3f4f6; }
     .attendance-sheet__edited {
         margin: 10px 0 0;
         font-size: 9px;
@@ -103,7 +126,10 @@
             <p class="attendance-sheet__club">{{ club_name }}</p>
             <h1>Feuille de présence</h1>
         </div>
-        <p class="attendance-sheet__month">{{ year }}–{{ year + 1 }}</p>
+        <p class="attendance-sheet__month">
+            {% if is_archive %}<span class="attendance-sheet__archive-tag">Archive</span>{% endif %}
+            {{ year }}–{{ year + 1 }}
+        </p>
     </header>
     <p class="attendance-sheet__meta">
         <strong>{{ sheet.course.name }}</strong>
@@ -111,16 +137,25 @@
         {% if sheet.course.level %} — {{ sheet.course.level }}{% endif %}
         — {{ sheet.archers|length }} inscrit(s)
     </p>
+    <p class="attendance-sheet__avg">
+        Moyenne du {{ sheet.date_from.strftime('%d/%m/%Y') }} au {{ sheet.date_to.strftime('%d/%m/%Y') }}
+        {% if sheet.overall_pct is not none %}
+        — {{ sheet.overall_pct }}%
+        {% else %}
+        — aucune présence saisie
+        {% endif %}
+    </p>
     {% if sheet.course.notes %}
     <p class="attendance-sheet__notes">{{ sheet.course.notes }}</p>
     {% endif %}
     {% if sheet.months %}
-    <p class="attendance-sheet__hint">Cochez la case du jour pour chaque archer présent. Les lignes vides servent aux archers non inscrits.</p>
+    <p class="attendance-sheet__hint">Cochez la case du jour pour chaque archer présent. Les marques déjà saisies apparaissent automatiquement. Les lignes vides servent aux archers non inscrits.</p>
     <table>
         <thead>
             <tr>
                 <th class="col-n" rowspan="2">N°</th>
                 <th class="col-name" rowspan="2">Prénom</th>
+                <th class="col-avg" rowspan="2">Moy.</th>
                 {% for block in sheet.months %}
                 <th class="col-month" colspan="{{ block.sessions|length }}">{{ block.label }}</th>
                 {% endfor %}
@@ -135,12 +170,18 @@
         </thead>
         <tbody>
             {% for archer in sheet.archers %}
+            {% set stats = sheet.averages.get(archer.id) %}
             <tr>
                 <td class="col-n">{{ loop.index }}</td>
                 <td class="col-name">{{ archer.first_name or '' }}</td>
+                <td class="col-avg">{% if stats and stats.pct is not none %}{{ stats.pct }}%{% else %}—{% endif %}</td>
                 {% for block in sheet.months %}
                     {% for session in block.sessions %}
-                    <td class="col-tick"></td>
+                    {% set in_period = sheet.date_from <= session <= sheet.date_to %}
+                    {% set mark = sheet.marks.get((archer.id, session)) if in_period else none %}
+                    <td class="col-tick{% if not in_period %} is-out{% elif mark is sameas true %} is-present{% elif mark is sameas false %} is-absent{% endif %}">
+                        {% if mark is sameas true %}✓{% elif mark is sameas false %}✗{% endif %}
+                    </td>
                     {% endfor %}
                 {% endfor %}
             </tr>
@@ -149,9 +190,10 @@
             <tr>
                 <td class="col-n">{{ sheet.archers|length + loop.index }}</td>
                 <td class="col-name"></td>
+                <td class="col-avg"></td>
                 {% for block in sheet.months %}
                     {% for session in block.sessions %}
-                    <td class="col-tick"></td>
+                    <td class="col-tick{% if not (sheet.date_from <= session <= sheet.date_to) %} is-out{% endif %}"></td>
                     {% endfor %}
                 {% endfor %}
             </tr>

@@ -7,19 +7,34 @@
 <div class="header-with-actions" style="align-items:flex-end">
     <div>
         <h1 style="margin:0"><span class="with-icon">{{ icon("printer", 20) }} {{ title }}</span></h1>
-        <p class="muted" style="margin:4px 0 0">Septembre {{ year }} – août {{ year + 1 }} — {{ sheets|length }} feuille(s)</p>
+        <p class="muted" style="margin:4px 0 0">
+            Septembre {{ year }} – août {{ year + 1 }} — {{ sheets|length }} feuille(s)
+            {% if is_archive %} — <span class="badge badge-info">Archive</span>{% endif %}
+            {% if season_overall is not none %} — moyenne période {{ season_overall }}%{% endif %}
+        </p>
     </div>
     <div class="action-group">
         <a class="btn btn-outline" href="{{ back_url }}">Retour</a>
-        <a class="btn btn-outline" href="{{ prev_url }}" title="Année précédente" aria-label="Année précédente">‹</a>
-        <form method="get" action="{{ request.path }}" style="display:flex;gap:8px;align-items:center;margin:0">
-            <label for="year" class="small muted" style="margin:0">Saison</label>
-            <input type="number" id="year" name="year" min="2000" max="2100" value="{{ year }}" required style="width:90px">
+        <a class="btn btn-outline" href="{{ archives_url }}"><span class="with-icon">{{ icon("archive", 16) }} Archives</span></a>
+        <a class="btn btn-outline" href="{{ prev_url }}" title="Saison précédente" aria-label="Saison précédente">‹</a>
+        <form method="get" action="{{ request.path }}" class="filter-bar" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:0">
+            <div class="form-group" style="margin:0">
+                <label for="year" class="small muted">Saison</label>
+                <input type="number" id="year" name="year" min="2000" max="2100" value="{{ year }}" required style="width:90px" aria-label="Année de début de saison">
+            </div>
+            <div class="form-group" style="margin:0">
+                <label for="from" class="small muted">Du</label>
+                <input type="date" id="from" name="from" value="{{ date_from.isoformat() }}" required aria-label="Date de début de période">
+            </div>
+            <div class="form-group" style="margin:0">
+                <label for="to" class="small muted">Au</label>
+                <input type="date" id="to" name="to" value="{{ date_to.isoformat() }}" required aria-label="Date de fin de période">
+            </div>
             <button type="submit" class="btn btn-outline">Afficher</button>
         </form>
-        <a class="btn btn-outline" href="{{ next_url }}" title="Année suivante" aria-label="Année suivante">›</a>
+        <a class="btn btn-outline" href="{{ next_url }}" title="Saison suivante" aria-label="Saison suivante">›</a>
         {% if single_course %}
-        <a class="btn btn-outline" href="{{ url_for('courses_attendance_sheets', year=year) }}">Tous les cours</a>
+        <a class="btn btn-outline" href="{{ url_for('courses_attendance_sheets', year=year) }}?from={{ date_from.isoformat() }}&amp;to={{ date_to.isoformat() }}">Tous les cours</a>
         {% endif %}
         <button type="button" class="btn btn-outline" id="sheet-pdf-btn">PDF</button>
         <button type="button" class="btn btn-primary" id="sheet-print-btn"><span class="with-icon">{{ icon("printer", 16) }} Imprimer</span></button>
@@ -39,7 +54,15 @@
         {% for sheet in sheets %}
         <label style="display:flex;align-items:center;gap:10px;margin:0;cursor:pointer">
             <input type="checkbox" class="sheet-pick" value="{{ sheet.course.id }}"{% if not selected_ids or sheet.course.id in selected_ids %} checked{% endif %} style="width:18px;height:18px;cursor:pointer">
-            <span><strong>{{ sheet.course.name }}</strong> — {{ sheet.day_label }} {{ sheet.course.start_time }}–{{ sheet.course.end_time }}</span>
+            <span>
+                <strong>{{ sheet.course.name }}</strong>
+                — {{ sheet.day_label }} {{ sheet.course.start_time }}–{{ sheet.course.end_time }}
+                {% if sheet.overall_pct is not none %}
+                — <span class="badge badge-{% if sheet.overall_pct >= 80 %}success{% elif sheet.overall_pct >= 60 %}warning{% else %}danger{% endif %}">{{ sheet.overall_pct }}%</span>
+                {% else %}
+                — <span class="muted">pas de moyenne</span>
+                {% endif %}
+            </span>
         </label>
         {% endfor %}
     </div>
