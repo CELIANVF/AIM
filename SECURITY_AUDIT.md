@@ -16,7 +16,7 @@ The main weaknesses are **operational/session security** rather than injection: 
 | # | Severity | Finding | Status |
 |---|----------|---------|--------|
 | 1 | 🔴 Critical | Hardcoded `secret_key` overrides `.env` — session forgery on every instance | ✅ Fixed |
-| 2 | 🔴 High | No TLS in production (nginx listens on :80 only) + no `SESSION_COOKIE_SECURE` | ⚠️ Accepted (no TLS available) — cookie flags added, `SESSION_COOKIE_SECURE=1` ready for when HTTPS lands |
+| 2 | 🔴 High | No TLS in production (nginx listens on :80 only) + no `SESSION_COOKIE_SECURE` | ✅ Fixed (TLS terminé par un proxy openresty ; cookie `Secure` automatique via `request.is_secure`) |
 | 3 | 🔴 High | No CSRF protection on any of the 40+ POST routes | ✅ Fixed |
 | 4 | 🟠 Medium | Unauthenticated archer password resend: account-enumeration + pre-first-login takeover, no rate limit | ✅ Fixed |
 | 5 | 🟠 Medium | No login rate limiting / lockout (brute force) | ✅ Fixed |
@@ -199,8 +199,9 @@ add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; st
 
 ## Remediation (applied 2026-12-13)
 
-TLS was ruled out for now (no HTTPS available on matos.anc93.com), so #2 is
-partially addressed (cookie flags without `SECURE`). Everything else is fixed:
+TLS was ruled out initially (no HTTPS on matos.anc93.com) but landed later the
+same day via an openresty reverse proxy, so #2 is fully closed too. Everything
+else was fixed in the same pass:
 
 ### #1 Secret key
 - `app.py`: removed `app.secret_key = 'your-secret-key-change-this'` — `Config.SECRET_KEY` (`.env`) now wins.
@@ -208,10 +209,14 @@ partially addressed (cookie flags without `SECURE`). Everything else is fixed:
   (`create-instance.sh` writes one; the repo-root dev `.env` currently does not).
   Existing sessions are invalidated on next deploy — normal.
 
-### #2 TLS / cookies (partial — accepted risk)
+### #2 TLS / cookies (fixed 2026-12-13 — TLS landed via openresty proxy)
 - `config.py`: explicit `SESSION_COOKIE_HTTPONLY = True`, `SESSION_COOKIE_SAMESITE = 'Lax'`,
-  and `SESSION_COOKIE_SECURE = _env_bool('SESSION_COOKIE_SECURE', False)` — flip to `1`
-  in each instance `.env` the day TLS lands. No `Secure` flag while served over HTTP.
+  and `SESSION_COOKIE_SECURE = _env_bool('SESSION_COOKIE_SECURE', False)`.
+- `app.py`: `before_request` hook sets `SESSION_COOKIE_SECURE = request.is_secure`
+  (resolved by ProxyFix `x_proto=1` from the proxy) — the `Secure` flag now follows
+  the request scheme automatically, no `.env` maintenance needed.
+- Prod verified: `Set-Cookie: session=…; Secure; HttpOnly; Path=/; SameSite=Lax`,
+  HSTS `max-age=63072000; preload` (proxy), HTTP → 301 HTTPS.
 
 ### #3 CSRF
 - `CSRFProtect(app)` enabled globally (Flask-WTF, already a dependency, bumped to 1.2.2).
@@ -260,7 +265,6 @@ partially addressed (cookie flags without `SECURE`). Everything else is fixed:
 - `MAX_CONTENT_LENGTH = 10 MB` (env-overridable) caps CSV imports / large uploads.
 
 ### Still open (accepted / future)
-- **TLS** (#2) — when a cert becomes available: 443 vhost + `SESSION_COOKIE_SECURE=1` + HSTS.
 - **Self-service password change** (#9) — no route exists for staff or archers to change
   their own password; temp passwords still flashed in plaintext after admin reset.
 - **matos gunicorn runs as root** (#11) — move to a dedicated user.
