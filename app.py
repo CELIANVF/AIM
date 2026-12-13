@@ -1218,6 +1218,17 @@ def _set_security_headers(resp):
     return resp
 
 
+@app.before_request
+def _secure_session_cookie_when_tls():
+    """Cookie de session « Secure » dès que la requête arrive en HTTPS.
+
+    Le TLS est terminé par le proxy inverse (openresty/Cloudflare) ; ProxyFix
+    (x_proto=1) résout X-Forwarded-Proto dans request.is_secure. Évite d'avoir
+    à maintenir SESSION_COOKIE_SECURE=1 dans le .env de chaque instance.
+    """
+    app.config['SESSION_COOKIE_SECURE'] = request.is_secure
+
+
 # Décorateurs de permission
 def require_permission(permission_type):
     """Décorateur pour vérifier les permissions de l'utilisateur"""
