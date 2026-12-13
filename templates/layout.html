@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
      {# Meta tags for Discord/OG/Twitter embeds. Templates can override
          `meta_title`, `meta_description`, `meta_image`, `meta_url` when rendering. #}
      {% if meta_title is not defined %}{% set meta_title = ("AIM - ANC93") %}{% endif %}

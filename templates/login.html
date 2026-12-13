@@ -10,6 +10,7 @@
     <p class="login-lead">Gestion du matériel — ANC93</p>
 
     <form method="POST" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label for="username">Nom d’utilisateur ou e-mail</label>
             <input type="text" id="username" name="username" required autofocus autocomplete="username" placeholder="Compte club ou e-mail archer" value="{{ login_username or '' }}">
@@ -30,6 +31,7 @@
     <div class="login-resend-box">
         <p>Vous n’avez pas encore réussi à vous connecter avec ce compte archer. Vous pouvez recevoir un <strong>nouveau mot de passe provisoire</strong> par e-mail à l’adresse indiquée ci-dessus.</p>
         <form method="POST" action="{{ url_for('login_resend_archer_password') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="username" value="{{ login_username }}">
             <button type="submit" class="btn-resend">Renvoyer un mot de passe par e-mail</button>
         </form>

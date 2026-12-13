@@ -193,10 +193,14 @@
                     <div class="table-row-actions">
                         {% if current_user.can_edit() %}
                         <a class="btn btn-outline btn-sm" href="/edit_product/{{ p.id }}" aria-label="Modifier {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("pencil", 16) }} Modifier</span></a>
-                        <a class="btn btn-secondary btn-sm" href="/duplicate_product/{{ p.id }}" aria-label="Dupliquer {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("clipboard-list", 16) }} Dupliquer</span></a>
+                        <form method="POST" action="/duplicate_product/{{ p.id }}" class="form-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-secondary btn-sm" aria-label="Dupliquer {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("clipboard-list", 16) }} Dupliquer</span></button>
+                        </form>
                         {% endif %}
                         {% if current_user.can_delete() %}
                         <form method="POST" action="/delete_product/{{ p.id }}" class="form-inline" data-confirm-title="Supprimer ce produit ?" data-confirm="Le produit « {{ p.brand or '' }} {{ p.model or '' }} »{% if p.tag %} ({{ p.tag }}){% endif %} et ses assignations seront définitivement supprimés.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("trash-2", 16) }}</span></button>
                         </form>
                         {% endif %}

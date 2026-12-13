@@ -37,6 +37,7 @@
                 {% if ev.id in reg_by_event %}
                 <a class="btn btn-outline" href="{{ url_for('archer_event_signup', event_id=ev.id) }}">Modifier mon inscription</a>
                 <form method="post" action="{{ url_for('archer_event_cancel_registration', event_id=ev.id) }}" onsubmit="return confirm('Annuler votre inscription à cet événement ?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger btn-block">Annuler mon inscription</button>
                 </form>
                 {% else %}

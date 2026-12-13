@@ -18,6 +18,7 @@
 </div>
 
 <form method="post" id="edit-composite-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="card" style="margin-bottom:20px">
         <h2 style="margin-top:0">Informations de l'arc</h2>
         <div class="composite-meta-grid">

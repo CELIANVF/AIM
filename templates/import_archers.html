@@ -62,6 +62,7 @@
     </div>
 
     <form method="post" enctype="multipart/form-data" class="drop-zone">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label for="file">Fichier CSV</label>
             <input type="file" name="file" id="file" accept=".csv" required>

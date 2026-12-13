@@ -35,6 +35,7 @@
                         <td class="small">{% if archer.license_number %}{{ er.ref_archer(archer.id, archer.license_number) }}{% else %}—{% endif %}</td>
                         <td style="text-align:right">
                             <form method="POST" action="{{ url_for('remove_archer_from_course', course_id=course.id, archer_id=archer.id) }}" style="display:inline;margin:0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-danger" style="padding:6px 10px;font-size:13px;cursor:pointer">Retirer</button>
                             </form>
                         </td>
@@ -73,6 +74,7 @@
                         <td class="small">{% if archer.license_number %}{{ er.ref_archer(archer.id, archer.license_number) }}{% else %}—{% endif %}</td>
                         <td style="text-align:right">
                             <form method="POST" action="{{ url_for('add_archer_to_course', course_id=course.id, archer_id=archer.id) }}" style="display:inline;margin:0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-primary" style="padding:6px 10px;font-size:13px;cursor:pointer">Ajouter</button>
                             </form>
                         </td>

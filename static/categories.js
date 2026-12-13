@@ -13,10 +13,13 @@
 
         function sendOrder(){
             const order = Array.from(grid.querySelectorAll('.item')).map(i=>i.dataset.id);
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const headers = {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'};
+            if (csrfMeta) headers['X-CSRFToken'] = csrfMeta.content;
             fetch('/reorder_categories',{
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: {'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},
+                headers: headers,
                 body: JSON.stringify({order: order})
             }).then(r=>{
                 if(!r.ok) console.error('Reorder failed');

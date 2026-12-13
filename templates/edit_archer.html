@@ -9,6 +9,7 @@
 {% block content %}
 <h1>Modifier un archer</h1>
 <form method="post" class="form-card">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h3>Informations personnelles</h3>
   <div class="form-row">
     <div class="form-group">

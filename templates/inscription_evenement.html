@@ -125,6 +125,7 @@
     <h3>Premier pas</h3>
     <p class="muted small">Aucun événement pour l’instant. Créez-en un pour pouvoir y associer des archers.</p>
     <form method="post" class="form-row" style="align-items:flex-end;flex-wrap:wrap;gap:12px;margin-top:12px">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group" style="flex:1;min-width:200px;margin-bottom:0">
             <label for="new_event_title">Titre de l’événement</label>
             <input type="text" id="new_event_title" name="new_event_title" placeholder="ex. Départ dimanche, Concours de…">
@@ -150,10 +151,12 @@
         <form method="post" class="insc-toolbar__field insc-toolbar__field--danger"
               data-confirm-title="Supprimer cet événement ?"
               data-confirm="L'événement « {{ current_event.title }} » et toutes les inscriptions associées seront définitivement supprimés.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="event_id" value="{{ current_event.id }}">
             <button type="submit" name="action" value="delete_event" class="btn btn-outline insc-btn-delete-event">Supprimer cet événement</button>
         </form>
         <form method="post" class="insc-toolbar__field insc-toolbar__field--create">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <label for="new_event_title_toolbar">Nouvel événement</label>
             <input type="text" id="new_event_title_toolbar" name="new_event_title" placeholder="Titre…" class="insc-toolbar__new-title-input">
             <button type="submit" name="action" value="create_event" class="btn btn-outline">Créer</button>
@@ -166,6 +169,7 @@
     <a href="#insc-section-output">Génération</a>
 </nav>
 <form method="post" id="form-inscription">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="event_id" value="{{ current_event.id }}">
 
     <div class="insc-panel" id="insc-section-message">
@@ -378,6 +382,7 @@
     <div class="insc-event-index__create">
         <h3 class="insc-event-index__create-title">Créer un événement</h3>
         <form method="post" class="form-row insc-event-index__create-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-group" style="flex:1;min-width:220px;margin-bottom:0">
                 <label for="new_event_title_index">Titre</label>
                 <input type="text" id="new_event_title_index" name="new_event_title" placeholder="ex. Départ dimanche, Concours…">
