@@ -60,20 +60,38 @@ jobs:
           sudo wg-quick up wg0
           sudo wg show
           if [[ -n "${DEPLOY_HOST:-}" ]]; then
-            echo "Attente tunnel vers ${DEPLOY_HOST}..."
-            for attempt in $(seq 1 15); do
-              if ping -c 1 -W 2 "$DEPLOY_HOST" >/dev/null 2>&1; then
+            # Sonde TCP sur le port SSH (pas de ping ICMP : le serveur peut ne pas
+            # répondre à l'ICMP sur wg0 alors que SSH fonctionne — le handshake
+            # WireGuard prouve déjà que le tunnel est établi).
+            PROBE_PORT="${DEPLOY_SSH_PORT:-22}"
+            echo "Attente tunnel vers ${DEPLOY_HOST}:${PROBE_PORT}..."
+            tunnel_ok=0
+            for attempt in $(seq 1 30); do
+              if timeout 3 bash -c "exec 3<>/dev/tcp/${DEPLOY_HOST}/${PROBE_PORT}" 2>/dev/null; then
                 echo "Tunnel OK (tentative ${attempt})."
+                tunnel_ok=1
                 break
-              fi
-              if [[ "$attempt" -eq 15 ]]; then
-                echo "Erreur : ${DEPLOY_HOST} injoignable via WireGuard." >&2
-                sudo wg show
-                exit 1
               fi
               sleep 2
             done
+            if [[ "$tunnel_ok" -ne 1 ]]; then
+              echo "Erreur : ${DEPLOY_HOST}:${PROBE_PORT} injoignable via WireGuard." >&2
+              echo "--- Diagnostic ---"
+              sudo wg show || true
+              ip route get "$DEPLOY_HOST" || true
+              ip -4 addr show dev wg0 || true
+              exit 1
+            fi
           fi
+
+      - name: Dépannage WireGuard (si échec)
+        if: failure()
+        run: |
+          echo "--- wg show ---"
+          sudo wg show || true
+          echo "--- routes ---"
+          ip route || true
+          ip rule || true
 
       - name: Deploy over SSH
         env:
@@ -104,7 +122,7 @@ jobs:
           if ! command -v git >/dev/null 2>&1; then
             echo "git absent sur le serveur — installation…"
             if [[ "$(id -u)" -eq 0 ]] && command -v apt-get >/dev/null 2>&1; then
-              DEBIAN_FRONTEND=noninteractive apt-get update -qq
+              timeout 60 apt-get update -qq
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git
             else
               echo "Erreur : installez git sur le serveur (apt install git)." >&2
