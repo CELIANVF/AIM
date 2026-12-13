@@ -4831,7 +4831,9 @@ def _render_attendance_sheets(sheets, year, back_url, date_from=None, date_to=No
             params = request.args.to_dict(flat=True)
             params.pop('format', None)
             params.pop('bare', None)
-            target = request.path
+            # Cible construite via url_for (endpoint connu) et non request.path :
+            # redirection garantie vers la même page (CodeQL py/url-redirection).
+            target = url_for(request.endpoint, **(request.view_args or {}))
             if params:
                 target += '?' + urlencode(params)
             return redirect(target)
