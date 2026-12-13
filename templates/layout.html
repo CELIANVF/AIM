@@ -66,6 +66,7 @@
             {% endif %}
             {% if not shell_minimal %}
             <div class="top-bar-tools">
+                <button type="button" class="search-toggle" data-search-toggle aria-label="Rechercher" aria-expanded="false">{{ icon('search', 18) }}</button>
                 <button type="button" class="theme-toggle" data-theme-toggle title="Changer le thème" aria-label="Changer le thème">
                     <span class="theme-icon-light" aria-hidden="true">{{ icon('sun', 18) }}</span>
                     <span class="theme-icon-dark" aria-hidden="true">{{ icon('moon', 18) }}</span>
@@ -78,6 +79,13 @@
                     <a href="{{ url_for('login') }}">Connexion</a>
                     {% endif %}
                 </div>
+            </div>
+            {% else %}
+            <div class="top-bar-tools">
+                <button type="button" class="theme-toggle" data-theme-toggle title="Changer le thème" aria-label="Changer le thème">
+                    <span class="theme-icon-light" aria-hidden="true">{{ icon('sun', 18) }}</span>
+                    <span class="theme-icon-dark" aria-hidden="true">{{ icon('moon', 18) }}</span>
+                </button>
             </div>
             {% endif %}
         </div>
@@ -184,7 +192,7 @@
         }
       })();
     </script>
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+    <script src="{{ url_for('static', filename='lucide.min.js') }}"></script>
     <script src="{{ url_for('static', filename='app.js') }}" defer></script>
     {% if not shell_minimal %}
     <script src="{{ url_for('static', filename='table-sort.js') }}" defer></script>

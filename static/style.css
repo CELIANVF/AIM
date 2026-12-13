@@ -1577,6 +1577,15 @@ body.shell-minimal .content--minimal > .flash{
 /* --- Tableaux & dashboard --- */
 .table--flush{margin:0}
 .table--wide{min-width:960px}
+/* Liste archers : borner les colonnes verbeuses pour tenir à l'écran */
+.archers-table td,
+.archers-table th{padding-left:10px;padding-right:10px}
+.archers-table td:nth-child(2),
+.archers-table td:nth-child(3){max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archers-table td:nth-child(5){max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archers-table td:nth-child(6){max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.archers-table td:nth-child(8){max-width:110px}
+.archers-table .table-row-actions{gap:4px}
 .table--dashboard{min-width:520px}
 .th-col-narrow{width:22%}
 .th-id{width:1%;white-space:nowrap}
@@ -1883,8 +1892,8 @@ html{scroll-behavior:smooth}
   display:none;
   width:100%;
   margin-bottom:12px;
-  padding:8px 10px;
-  border:1px dashed var(--border);
+  padding:7px 10px;
+  border:0;
   background:transparent;
   color:var(--muted);
   font-size:12px;
@@ -1896,8 +1905,8 @@ html{scroll-behavior:smooth}
   transition:var(--transition);
 }
 .sidebar-collapse-btn:hover{
-  border-color:var(--primary);
-  color:var(--primary);
+  background:var(--bg-alt);
+  color:var(--text);
 }
 .sidebar nav a{gap:10px}
 .sidebar nav .nav-icon{
@@ -2374,3 +2383,359 @@ a:hover{
 .notice h3{margin-top:0}
 .stack-card{margin-bottom:20px}
 
+
+/* ==========================================================================
+   UI/UX review fixes (déc. 2026)
+   ========================================================================== */
+
+/* --- Focus ring plus doux (au lieu du contour noir 2px) --- */
+input:focus,
+select:focus,
+textarea:focus{
+  outline:2px solid var(--primary);
+  outline-offset:0;
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px var(--primary-light);
+}
+.search input:focus{
+  outline:2px solid var(--primary);
+  border-color:var(--primary);
+  box-shadow:0 0 0 3px var(--primary-light);
+}
+
+/* --- Menus déroulants (actions d'en-tête) --- */
+.menu{position:relative;display:inline-block}
+.menu__list{
+  position:absolute;
+  right:0;
+  top:calc(100% + 6px);
+  min-width:230px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-lg);
+  padding:6px;
+  display:none;
+  z-index:300;
+}
+.menu.is-open .menu__list{display:block}
+.menu__list a,
+.menu__list button{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  padding:9px 12px;
+  border:0;
+  border-radius:var(--radius-sm);
+  background:transparent;
+  color:var(--text);
+  font-family:inherit;
+  font-size:14px;
+  font-weight:500;
+  text-decoration:none;
+  text-align:left;
+  cursor:pointer;
+}
+.menu__list a:hover,
+.menu__list button:hover{background:var(--bg-alt);text-decoration:none}
+.menu__list a:focus-visible,
+.menu__list button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.menu__sep{height:1px;background:var(--border-light);margin:6px 4px}
+.menu__caret{transition:transform 0.15s ease}
+.menu.is-open .menu__caret{transform:rotate(180deg)}
+
+/* --- Boutons icônes seules (colonnes Actions) --- */
+.btn-icon{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  padding:7px 9px;
+}
+.btn-icon .with-icon{gap:0}
+
+/* --- Actions de ligne : une seule rangée --- */
+.table-row-actions{flex-wrap:nowrap;white-space:nowrap}
+.table-row-actions .btn{white-space:nowrap}
+.td-actions{vertical-align:middle}
+
+/* --- Bouton "Réduire" de la sidebar : discret, icône seule quand replié --- */
+.sidebar-collapse-btn{
+  width:auto;
+}
+body.sidebar-collapsed .sidebar-collapse-btn{
+  justify-content:center;
+  padding:8px;
+}
+body.sidebar-collapsed .sidebar-collapse-btn .sidebar-collapse-label{display:none}
+
+/* --- Recherche mobile : icône qui déplie un champ --- */
+.search-toggle{
+  display:none;
+  align-items:center;
+  justify-content:center;
+  background:transparent;
+  border:1px solid transparent;
+  border-radius:var(--radius-sm);
+  color:var(--text);
+  padding:6px 8px;
+  cursor:pointer;
+}
+.search-toggle:hover{background:var(--bg-alt);border-color:var(--border)}
+@media (max-width: 768px){
+  .top-bar .container{flex-wrap:nowrap;position:relative}
+  .top-bar .search{
+    display:none;
+    position:absolute;
+    left:10px;right:10px;
+    top:calc(100% + 8px);
+    max-width:none;
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow-lg);
+    padding:8px;
+    z-index:300;
+  }
+  .top-bar .search.search--open{display:block}
+  .search-toggle{display:inline-flex}
+  .top-bar-tools{gap:8px}
+  .btn-logout{padding:6px 8px}
+}
+
+/* --- Tableaux empilés en cartes sur mobile --- */
+@media (max-width: 768px){
+  .table-responsive--stack{overflow-x:visible}
+  .table-responsive--stack table{min-width:0 !important;display:block}
+  .table-responsive--stack thead{
+    position:absolute;
+    width:1px;height:1px;
+    overflow:hidden;
+    clip:rect(0 0 0 0);
+    white-space:nowrap;
+  }
+  .table-responsive--stack tbody,
+  .table-responsive--stack tr,
+  .table-responsive--stack td{display:block}
+  .table-responsive--stack tbody tr{
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    background:var(--card);
+    box-shadow:var(--shadow-sm);
+    margin-bottom:12px;
+    padding:8px 12px;
+  }
+  .table-responsive--stack tbody tr:hover{background:var(--card)}
+  .table-responsive--stack td{
+    border:0;
+    padding:5px 2px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:14px;
+    text-align:right;
+    min-width:0;
+  }
+  .table-responsive--stack td::before{
+    content:attr(data-label);
+    flex-shrink:0;
+    font-size:12px;
+    font-weight:600;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    color:var(--muted);
+    text-align:left;
+  }
+  .table-responsive--stack td[data-label=""]{justify-content:flex-end}
+  .table-responsive--stack td[data-label=""]::before{content:none}
+  .table-responsive--stack .td-actions{justify-content:flex-end}
+  .table-responsive--stack .td-actions::before{content:none}
+}
+
+/* --- Barre d'outils produits (globale) --- */
+.products-toolbar{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-bottom:14px;
+  padding:10px 12px;
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+}
+.products-toolbar label{
+  margin:0;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  text-transform:uppercase;
+  letter-spacing:0.03em;
+}
+.products-toolbar select,
+.products-toolbar input{width:auto}
+.products-toolbar .filter-value-input{flex:1;min-width:160px}
+
+/* --- Badges de statut produits : compacts --- */
+.product-assign-badge{
+  display:inline-flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  max-width:220px;
+}
+.product-assign-refs{display:flex;flex-direction:column;gap:2px;font-weight:500}
+.product-assign-ref{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+  color:inherit;
+  text-decoration:none;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:200px;
+}
+a.product-assign-ref:hover{text-decoration:underline}
+.product-assign-ref-label{
+  font-size:10px;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:0.04em;
+  opacity:0.75;
+}
+
+/* --- Confirmation modale (data-confirm) --- */
+.aim-modal-root{position:fixed;inset:0;z-index:500;display:none}
+.aim-modal-root.is-open{display:block}
+.aim-modal-backdrop{position:absolute;inset:0;background:rgba(20,18,14,0.5)}
+.aim-modal{
+  position:relative;
+  margin:12vh auto 0;
+  max-width:460px;
+  width:calc(100% - 32px);
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-lg);
+  padding:24px;
+}
+.aim-modal__icon{
+  width:40px;height:40px;
+  border-radius:50%;
+  background:var(--danger-light);
+  color:var(--danger);
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:14px;
+}
+.aim-modal h2{font-size:1.1rem;margin:0 0 8px}
+.aim-modal p{font-size:14px;color:var(--text-secondary);margin:0 0 20px}
+.aim-modal__actions{display:flex;justify-content:flex-end;gap:10px}
+
+/* --- Onglets type (historique) --- */
+.tabs--type{margin-bottom:16px}
+
+/* --- Pagination --- */
+.pagination{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:16px;
+  flex-wrap:wrap;
+}
+.pagination .pagination-pages{display:flex;gap:6px;align-items:center}
+.pagination a,
+.pagination span.page-current{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:34px;
+  padding:6px 10px;
+  border:1px solid var(--border);
+  border-radius:var(--radius-sm);
+  background:var(--card);
+  color:var(--text);
+  font-size:13px;
+  text-decoration:none;
+}
+.pagination a:hover{background:var(--bg-alt)}
+.pagination span.page-current{
+  background:var(--primary);
+  border-color:var(--primary);
+  color:var(--on-primary);
+  font-weight:600;
+}
+.pagination .pagination-info{font-size:13px;color:var(--muted)}
+
+/* --- Barre d'actions collante (formulaires longs) --- */
+.form-sticky-bar{
+  position:sticky;
+  bottom:0;
+  background:var(--card);
+  border-top:1px solid var(--border);
+  margin:0 -24px -24px;
+  padding:14px 24px;
+  display:flex;
+  gap:10px;
+  align-items:center;
+  border-radius:0 0 var(--radius) var(--radius);
+  z-index:50;
+}
+@media (max-width: 640px){
+  .form-sticky-bar{margin:0 -16px -16px;padding:12px 16px}
+}
+
+/* --- Page connexion : cartes log + thème --- */
+.login-page-inner{min-height:calc(100vh - var(--top-bar-height));display:flex;align-items:center;justify-content:center;padding:32px 16px}
+.login-card{max-width:440px;width:100%}
+.login-links{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:14px;
+  font-size:13px;
+}
+.login-links a{color:var(--muted);text-decoration:none}
+.login-links a:hover{color:var(--primary);text-decoration:underline}
+
+/* --- Formulaire produit : grille 2 colonnes --- */
+.form-grid-2{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:0 20px;
+}
+.form-grid-2 .form-group--full{grid-column:1 / -1}
+@media (max-width: 768px){
+  .form-grid-2{grid-template-columns:1fr}
+}
+
+/* --- Thème sombre : accent actif un peu plus profond --- */
+[data-theme="dark"] .sidebar nav a.active{background:#3b82f6}
+[data-theme="dark"] .tab.active{background:#3b82f6}
+
+/* --- Cartes stats : teinte par data-tone (icône) --- */
+.stat-card[data-tone="info"] .stat-label .icon{color:var(--info)}
+.stat-card[data-tone="success"] .stat-label .icon{color:var(--success)}
+.stat-card[data-tone="warning"] .stat-label .icon{color:var(--warning)}
+.stat-card[data-tone="muted"] .stat-label .icon{color:var(--muted)}
+
+/* --- Mini barre de progression (cours : inscrits/max) --- */
+.mini-progress{
+  width:72px;height:5px;
+  background:var(--border-light);
+  border-radius:99px;
+  margin-top:4px;
+  overflow:hidden;
+}
+.mini-progress span{
+  display:block;height:100%;
+  width:calc(var(--pct, 0) * 1%);
+  max-width:100%;
+  background:var(--primary);
+  border-radius:99px;
+  transition:width 0.2s ease;
+}
+.mini-progress.is-full span{background:var(--danger)}

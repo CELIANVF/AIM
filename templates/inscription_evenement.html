@@ -147,7 +147,9 @@
         </form>
     </div>
     <div class="insc-toolbar__row insc-toolbar__row--secondary">
-        <form method="post" class="insc-toolbar__field insc-toolbar__field--danger" onsubmit="return confirm('Supprimer cet événement et toutes les inscriptions associées ?');">
+        <form method="post" class="insc-toolbar__field insc-toolbar__field--danger"
+              data-confirm-title="Supprimer cet événement ?"
+              data-confirm="L'événement « {{ current_event.title }} » et toutes les inscriptions associées seront définitivement supprimés.">
             <input type="hidden" name="event_id" value="{{ current_event.id }}">
             <button type="submit" name="action" value="delete_event" class="btn btn-outline insc-btn-delete-event">Supprimer cet événement</button>
         </form>

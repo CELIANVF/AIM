@@ -11,7 +11,7 @@
 {% block content %}
   <div class="header-with-actions">
     <div>
-      <h1>🔎 Résultats pour « {{ q }} »</h1>
+      <h1><span class="with-icon">{{ icon("search", 20) }} Résultats pour « {{ q }} »</span></h1>
       <p class="muted">Produits: {{ products|length }}, Archers: {{ archers|length }}, Catégories: {{ categories|length }}, Arcs: {{ composites|length }}, Utilisateurs: {{ users|length }}</p>
     </div>
   </div>

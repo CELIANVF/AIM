@@ -66,8 +66,9 @@
 {%- endmacro %}
 
 {% macro history_entity_ref(ev) -%}
+{%- set _type_labels = {'product': 'Produit', 'composite': 'Arc', 'assignment': 'Assignation', 'product_assignment': 'Produit', 'course': 'Cours', 'archer': 'Archer', 'user': 'Utilisateur', 'inscription_event': 'Événement'} -%}
 {%- if ev.entity_id is none -%}
-<span class="muted">—</span>
+<span class="small muted" title="{{ ev.entity_type }}">{{ _type_labels.get(ev.entity_type, ev.entity_type|replace('_', ' ')|capitalize) }}</span>
 {%- elif ev.entity_type == 'product' and current_user.can_edit() -%}
 <a class="ref-link small" href="{{ url_for('edit_product', prod_id=ev.entity_id) }}">Produit #{{ ev.entity_id }}</a>
 {%- elif ev.entity_type == 'composite' and current_user.can_edit() -%}

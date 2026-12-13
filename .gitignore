@@ -46,3 +46,6 @@ instance/
 .deploy.local
 .venv
 .cursor/
+
+cf.log
+cf2.log

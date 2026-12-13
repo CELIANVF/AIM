@@ -13,14 +13,30 @@
     <div class="action-group">
         {% if current_user.can_edit() %}
         <a class="btn btn-primary" href="/add_archer"><span class="with-icon">{{ icon("plus", 16) }} Ajouter un archer</span></a>
-        <a class="btn btn-outline" href="/import_archers"><span class="with-icon">{{ icon("upload", 16) }} Importer CSV</span></a>
         {% endif %}
-        {% if current_user.can_create_archer_account() %}
-        <a class="btn btn-outline" href="{{ url_for('create_archer_account') }}"><span class="with-icon">{{ icon("lock", 16) }} Créer compte Archer</span></a>
-        {% endif %}
-        <a class="btn btn-outline" href="{{ url_for('inscription_evenement') }}"><span class="with-icon">{{ icon("mail", 16) }} Texte d'inscription</span></a>
-        <a class="btn btn-outline" href="/export_archers"><span class="with-icon">{{ icon("file-text", 16) }} Exporter PDF</span></a>
-        <a class="btn btn-outline" href="/export_archers_csv"><span class="with-icon">{{ icon("chart-bar", 16) }} Exporter CSV</span></a>
+        <div class="menu" data-menu>
+            <button type="button" class="btn btn-outline menu__btn" aria-haspopup="true" aria-expanded="false">
+                <span class="with-icon">{{ icon("download", 16) }} Exporter <span class="menu__caret">{{ icon("chevron-down", 14) }}</span></span>
+            </button>
+            <div class="menu__list">
+                <a href="/export_archers"><span class="with-icon">{{ icon("file-text", 16) }} Exporter PDF</span></a>
+                <a href="/export_archers_csv"><span class="with-icon">{{ icon("chart-bar", 16) }} Exporter CSV</span></a>
+            </div>
+        </div>
+        <div class="menu" data-menu>
+            <button type="button" class="btn btn-outline menu__btn" aria-haspopup="true" aria-expanded="false">
+                <span class="with-icon">{{ icon("ellipsis", 16) }} Plus <span class="menu__caret">{{ icon("chevron-down", 14) }}</span></span>
+            </button>
+            <div class="menu__list">
+                {% if current_user.can_edit() %}
+                <a href="/import_archers"><span class="with-icon">{{ icon("upload", 16) }} Importer CSV</span></a>
+                {% endif %}
+                {% if current_user.can_create_archer_account() %}
+                <a href="{{ url_for('create_archer_account') }}"><span class="with-icon">{{ icon("lock", 16) }} Créer compte Archer</span></a>
+                {% endif %}
+                <a href="{{ url_for('inscription_evenement') }}"><span class="with-icon">{{ icon("mail", 16) }} Texte d'inscription</span></a>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -94,7 +110,9 @@
 </details>
 
 {% if archers %}
-<div class="table-responsive">
+{% set _p = namespace(params={}) %}
+{% for k, v in current_filters.items() %}{% if v %}{% set _ = _p.params.update({k: v}) %}{% endif %}{% endfor %}
+<div class="table-responsive table-responsive--stack">
     <table class="table table-sortable archers-table table--flush table--wide">
         <thead>
             <tr>
@@ -115,25 +133,25 @@
             {% for a in archers %}
             {% set active_courses = a.courses | selectattr('active') | list %}
             <tr>
-                <td class="small muted td-tabular">{{ er.ref_archer(a.id, a.id) }}</td>
+                <td class="small muted td-tabular" data-label="ID">{{ er.ref_archer(a.id, a.id) }}</td>
                 {% if not a.first_name and not a.last_name %}
-                <td colspan="2" class="muted">{{ er.ref_archer(a.id, 'Sans nom') }}</td>
+                <td colspan="2" class="muted" data-label="Nom">{{ er.ref_archer(a.id, 'Sans nom') }}</td>
                 {% else %}
-                <td>{{ er.ref_archer(a.id, a.first_name or '—') }}</td>
-                <td>{{ er.ref_archer(a.id, a.last_name or '—') }}</td>
+                <td data-label="Prénom">{{ er.ref_archer(a.id, a.first_name or '—') }}</td>
+                <td data-label="Nom">{{ er.ref_archer(a.id, a.last_name or '—') }}</td>
                 {% endif %}
-                <td>{% if a.age is not none %}{{ a.age }}{% else %}—{% endif %}</td>
-                <td>{% if a.license_number %}{{ er.ref_archer(a.id, a.license_number) }}{% else %}—{% endif %}</td>
-                <td class="small">{% if a.email %}<a href="mailto:{{ a.email }}">{{ a.email }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
-                <td>{{ a.categorie or '—' }}</td>
-                <td class="small">
+                <td data-label="Âge">{% if a.age is not none %}{{ a.age }}{% else %}—{% endif %}</td>
+                <td data-label="Licence">{% if a.license_number %}{{ er.ref_archer(a.id, a.license_number) }}{% else %}—{% endif %}</td>
+                <td class="small" data-label="E-mail">{% if a.email %}<a href="mailto:{{ a.email }}">{{ a.email }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td data-label="Catégorie">{{ a.categorie or '—' }}</td>
+                <td class="small" data-label="Cours">
                     {% if active_courses %}
                         {% for course in active_courses %}{{ er.ref_course(course.id, course.name) }}{% if not loop.last %}, {% endif %}{% endfor %}
                     {% else %}
                         <span class="muted">—</span>
                     {% endif %}
                 </td>
-                <td>
+                <td data-label="Arc assigné">
                     {% if a.current_assignment %}
                         {% set comp = a.current_assignment.composite %}
                         {% if current_user.can_edit() %}
@@ -145,7 +163,7 @@
                         <span class="muted">Aucun</span>
                     {% endif %}
                 </td>
-                <td class="small">
+                <td class="small" data-label="Matériel">
                     {% if a.bow_type or a.bow_length or a.draw_length %}
                         {% if a.bow_type %}{{ a.bow_type }}{% endif %}
                         {% if a.bow_length %}{% if a.bow_type %} · {% endif %}L {{ a.bow_length }}{% endif %}
@@ -154,27 +172,33 @@
                         <span class="muted">—</span>
                     {% endif %}
                 </td>
-                <td class="td-actions">
+                <td class="td-actions" data-label="">
                     <div class="table-row-actions">
                         {% if current_user.can_edit() %}
-                        <a class="btn btn-outline btn-sm" href="/edit_archer/{{ a.id }}"><span class="with-icon">{{ icon("pencil", 16) }} Modifier</span></a>
+                        <a class="btn btn-outline btn-sm btn-icon" href="/edit_archer/{{ a.id }}" aria-label="Modifier {{ a.first_name or '' }} {{ a.last_name or '' }}" title="Modifier">{{ icon("pencil", 16) }}</a>
                         {% if a.current_assignment %}
-                        <form method="POST" action="/return/{{ a.current_assignment.id }}" class="form-inline" onsubmit="return confirm('Retourner l\'arc {{ a.current_assignment.composite.name }} ?');">
-                            <button type="submit" class="btn btn-warning btn-sm"><span class="with-icon">{{ icon("undo-2", 16) }} Retour</span></button>
+                        <form method="POST" action="/return/{{ a.current_assignment.id }}" class="form-inline"
+                              data-confirm-title="Retourner l'arc ?"
+                              data-confirm="L'arc {{ a.current_assignment.composite.name }} sera retourné au stock et l'archer n'aura plus d'arc assigné.">
+                            <button type="submit" class="btn btn-warning btn-sm btn-icon" title="Retourner l'arc {{ a.current_assignment.composite.name }}" aria-label="Retourner l'arc {{ a.current_assignment.composite.name }}">{{ icon("undo-2", 16) }}</button>
                         </form>
                         {% else %}
-                        <a class="btn btn-success btn-sm" href="/assign?archer_id={{ a.id }}"><span class="with-icon">{{ icon("target", 16) }} Arc</span></a>
+                        <a class="btn btn-success btn-sm btn-icon" href="/assign?archer_id={{ a.id }}" title="Assigner un arc" aria-label="Assigner un arc à {{ a.first_name or '' }} {{ a.last_name or '' }}">{{ icon("target", 16) }}</a>
                         {% endif %}
                         {% endif %}
                         {% if current_user.can_delete() %}
-                        <form method="POST" action="/delete_archer/{{ a.id }}" class="form-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer cet archer ? Cette action est irréversible.');">
-                            <button type="submit" class="btn btn-danger btn-sm" aria-label="Supprimer {{ a.first_name or '' }} {{ a.last_name or '' }}"><span class="with-icon">{{ icon("trash-2", 16) }}</span></button>
+                        <form method="POST" action="/delete_archer/{{ a.id }}" class="form-inline"
+                              data-confirm-title="Supprimer cet archer ?"
+                              data-confirm="L'archer {{ a.first_name or '' }} {{ a.last_name or '' }} et toutes ses données (assignations, inscriptions aux cours) seront définitivement supprimés.">
+                            <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ a.first_name or '' }} {{ a.last_name or '' }}" title="Supprimer">{{ icon("trash-2", 16) }}</button>
                         </form>
                         {% endif %}
                         {% if current_user.can_create_archer_account() and not a.has_account %}
                             {% if a.email %}
-                            <form method="POST" action="{{ url_for('create_archer_account_row', archer_id=a.id) }}" class="form-inline" onsubmit="return confirm('Créer un compte et envoyer les identifiants par e-mail à cet archer ?');">
-                                <button type="submit" class="btn btn-outline btn-sm"><span class="with-icon">{{ icon("lock", 16) }} Créer compte</span></button>
+                            <form method="POST" action="{{ url_for('create_archer_account_row', archer_id=a.id) }}" class="form-inline"
+                                  data-confirm-title="Créer un compte ?"
+                                  data-confirm="Un compte sera créé et les identifiants provisoires envoyés par e-mail à {{ a.email }}.">
+                                <button type="submit" class="btn btn-outline btn-sm btn-icon" title="Créer un compte archer" aria-label="Créer un compte pour {{ a.first_name or '' }} {{ a.last_name or '' }}">{{ icon("lock", 16) }}</button>
                             </form>
                             {% elif current_user.can_edit() %}
                             <a class="btn btn-outline btn-sm btn-muted" href="{{ url_for('edit_archer', archer_id=a.id) }}" title="Ajoutez un e-mail sur la fiche pour pouvoir créer un compte"><span class="with-icon">{{ icon("mail", 16) }} E-mail requis</span></a>
@@ -196,5 +220,28 @@
     <a href="/add_archer" class="btn btn-primary"><span class="with-icon">{{ icon("plus", 16) }} Ajouter le premier archer</span></a>
     {% endif %}
 </div>
+{% endif %}
+
+{% if pages is defined and pages > 1 %}
+<nav class="pagination" aria-label="Pagination">
+    <span class="pagination-info">Page {{ page }} / {{ pages }} — {{ total }} archer(s)</span>
+    <div class="pagination-pages">
+        {% if page > 1 %}
+        <a href="{{ url_for('archers', page=page - 1, **_p.params) }}" aria-label="Page précédente">{{ icon("chevron-left", 14) }}</a>
+        {% endif %}
+        {% set _start = [1, page - 2]|max %}
+        {% set _end = [pages, page + 2]|min %}
+        {% for p in range(_start, _end + 1) %}
+            {% if p == page %}
+            <span class="page-current" aria-current="page">{{ p }}</span>
+            {% else %}
+            <a href="{{ url_for('archers', page=p, **_p.params) }}">{{ p }}</a>
+            {% endif %}
+        {% endfor %}
+        {% if page < pages %}
+        <a href="{{ url_for('archers', page=page + 1, **_p.params) }}" aria-label="Page suivante">{{ icon("chevron-right", 14) }}</a>
+        {% endif %}
+    </div>
+</nav>
 {% endif %}
 {% endblock %}

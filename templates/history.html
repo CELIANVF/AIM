@@ -5,11 +5,59 @@
 {% block title %}Historique{% endblock %}
 
 {% block content %}
-<h1><span class="with-icon">{{ icon("history", 20) }} Historique</span></h1>
+{% set _tabs = [('all', 'Tout'), ('assignment', 'Assignations'), ('composite', 'Arcs'), ('product', 'Produits')] %}
+<div class="header-with-actions">
+    <div>
+        <h1><span class="with-icon">{{ icon("history", 20) }} Historique</span></h1>
+        <p class="muted">{{ total }} événement(s)</p>
+    </div>
+</div>
 
+<div class="tabs tabs--type" role="group" aria-label="Filtrer par type d'événement">
+    {% for key, label in _tabs %}
+    <a class="tab {% if kind == key %}active{% endif %}" href="{{ url_for('history', type=key) }}"
+       {% if kind == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+</div>
+
+{% macro pagination() -%}
+{% if pages > 1 %}
+<nav class="pagination" aria-label="Pagination">
+    <span class="pagination-info">Page {{ page }} / {{ pages }} — {{ total }} événement(s)</span>
+    <div class="pagination-pages">
+        {% if page > 1 %}
+        <a href="{{ url_for('history', type=kind, page=page - 1) }}" aria-label="Page précédente">{{ icon("chevron-left", 14) }}</a>
+        {% endif %}
+        {% set _start = [1, page - 2]|max %}
+        {% set _end = [pages, page + 2]|min %}
+        {% if _start > 1 %}
+            <a href="{{ url_for('history', type=kind, page=1) }}">1</a>
+            {% if _start > 2 %}<span class="muted" style="padding:0 2px">…</span>{% endif %}
+        {% endif %}
+        {% for p in range(_start, _end + 1) %}
+            {% if p == page %}
+            <span class="page-current" aria-current="page">{{ p }}</span>
+            {% else %}
+            <a href="{{ url_for('history', type=kind, page=p) }}">{{ p }}</a>
+            {% endif %}
+        {% endfor %}
+        {% if _end < pages %}
+            {% if _end < pages - 1 %}<span class="muted" style="padding:0 2px">…</span>{% endif %}
+            <a href="{{ url_for('history', type=kind, page=pages) }}">{{ pages }}</a>
+        {% endif %}
+        {% if page < pages %}
+        <a href="{{ url_for('history', type=kind, page=page + 1) }}" aria-label="Page suivante">{{ icon("chevron-right", 14) }}</a>
+        {% endif %}
+    </div>
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% if kind in ('all', 'assignment') %}
 <div class="card" style="margin-bottom:24px">
     <h2>Assignations</h2>
     {% if assignment_events %}
+    <div class="table-responsive table-responsive--stack">
     <table class="table table-sortable">
         <thead>
             <tr>
@@ -23,29 +71,33 @@
         <tbody>
             {% for event in assignment_events %}
             <tr>
-                <td class="small muted td-tabular">{{ event.id }}</td>
-                <td class="small">{{ er.history_entity_ref(event) }}</td>
-                <td>{{ event.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
-                <td>
+                <td class="small muted td-tabular" data-label="ID">{{ event.id }}</td>
+                <td class="small" data-label="Réf.">{{ er.history_entity_ref(event) }}</td>
+                <td data-label="Date">{{ event.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td data-label="Action">
                     {% if event.event_type == 'assignment' %}
                         Assignation
                     {% else %}
                         Retour
                     {% endif %}
                 </td>
-                <td>{{ event.summary }}</td>
+                <td data-label="Détails">{{ event.summary }}</td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
         <p class="muted">Aucune assignation dans l'historique.</p>
     {% endif %}
 </div>
+{% endif %}
 
+{% if kind in ('all', 'composite') %}
 <div class="card" style="margin-bottom:24px">
     <h2>Changements de composition d'arc</h2>
     {% if composite_events %}
+    <div class="table-responsive table-responsive--stack">
     <table class="table table-sortable">
         <thead>
             <tr>
@@ -59,10 +111,10 @@
         <tbody>
             {% for event in composite_events %}
             <tr>
-                <td class="small muted td-tabular">{{ event.id }}</td>
-                <td class="small">{{ er.history_entity_ref(event) }}</td>
-                <td>{{ event.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
-                <td>
+                <td class="small muted td-tabular" data-label="ID">{{ event.id }}</td>
+                <td class="small" data-label="Réf.">{{ er.history_entity_ref(event) }}</td>
+                <td data-label="Date">{{ event.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td data-label="Action">
                     {% if event.event_type == 'composite_created' %}
                         Création
                     {% elif event.event_type == 'composite_deleted' %}
@@ -71,7 +123,7 @@
                         Modification
                     {% endif %}
                 </td>
-                <td>
+                <td data-label="Détails">
                     <div>{{ event.summary }}</div>
                     {% if event.details and event.details.get('before') %}
                         <div class="small muted" style="margin-top:6px">
@@ -96,14 +148,18 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
         <p class="muted">Aucun changement de composition enregistré.</p>
     {% endif %}
 </div>
+{% endif %}
 
+{% if kind in ('all', 'product') %}
 <div class="card">
     <h2>Produits</h2>
     {% if product_events %}
+    <div class="table-responsive table-responsive--stack">
     <table class="table table-sortable">
         <thead>
             <tr>
@@ -117,10 +173,10 @@
         <tbody>
             {% for event in product_events %}
             <tr>
-                <td class="small muted td-tabular">{{ event.id }}</td>
-                <td class="small">{{ er.history_entity_ref(event) }}</td>
-                <td>{{ event.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
-                <td>
+                <td class="small muted td-tabular" data-label="ID">{{ event.id }}</td>
+                <td class="small" data-label="Réf.">{{ er.history_entity_ref(event) }}</td>
+                <td data-label="Date">{{ event.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td data-label="Action">
                     {% if event.event_type == 'product_created' %}
                         Création
                     {% elif event.event_type == 'product_deleted' %}
@@ -129,7 +185,7 @@
                         Modification
                     {% endif %}
                 </td>
-                <td>
+                <td data-label="Détails">
                     <div>{{ event.summary }}</div>
                     {% if event.details and event.details.get('changes') %}
                         <ul class="small muted" style="margin:6px 0 0 16px">
@@ -143,8 +199,12 @@
             {% endfor %}
         </tbody>
     </table>
+    </div>
     {% else %}
         <p class="muted">Aucun historique de produits.</p>
     {% endif %}
 </div>
+{% endif %}
+
+{{ pagination() }}
 {% endblock %}

@@ -141,11 +141,27 @@
     <div class="action-group">
         {% if current_user.can_edit() %}
         <a class="btn btn-primary" href="/add_composite"><span class="with-icon">{{ icon("plus", 16) }} Nouvel arc</span></a>
-        <a class="btn btn-outline" href="{{ url_for('import_composites') }}"><span class="with-icon">{{ icon("upload", 16) }} Importer CSV</span></a>
         {% endif %}
         <a class="btn btn-outline" href="{{ url_for('inventaire_etiquettes', kind='composites') }}">Étiquettes</a>
-        <a class="btn btn-outline" href="/export_composites"><span class="with-icon">{{ icon("file-text", 16) }} Exporter PDF</span></a>
-        <a class="btn btn-outline" href="/export_composites_csv"><span class="with-icon">{{ icon("chart-bar", 16) }} Exporter CSV</span></a>
+        <div class="menu" data-menu>
+            <button type="button" class="btn btn-outline menu__btn" aria-haspopup="true" aria-expanded="false">
+                <span class="with-icon">{{ icon("download", 16) }} Exporter <span class="menu__caret">{{ icon("chevron-down", 14) }}</span></span>
+            </button>
+            <div class="menu__list">
+                <a href="/export_composites"><span class="with-icon">{{ icon("file-text", 16) }} Exporter PDF</span></a>
+                <a href="/export_composites_csv"><span class="with-icon">{{ icon("chart-bar", 16) }} Exporter CSV</span></a>
+            </div>
+        </div>
+        {% if current_user.can_edit() %}
+        <div class="menu" data-menu>
+            <button type="button" class="btn btn-outline menu__btn" aria-haspopup="true" aria-expanded="false">
+                <span class="with-icon">{{ icon("ellipsis", 16) }} Plus <span class="menu__caret">{{ icon("chevron-down", 14) }}</span></span>
+            </button>
+            <div class="menu__list">
+                <a href="{{ url_for('import_composites') }}"><span class="with-icon">{{ icon("upload", 16) }} Importer CSV</span></a>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 
@@ -249,11 +265,11 @@
             {% if c.status == 'club' and current_user.can_manage_assignments_for_coach() %}
             <a class="btn btn-outline btn-sm" href="{{ url_for('assign', composite_id=c.id) }}"><span class="with-icon">{{ icon("user-plus", 14) }} Assigner</span></a>
             {% endif %}
-            <span class="spacer"></span>
             {% if current_user.can_delete() %}
             <form method="POST" action="/delete_composite/{{ c.id }}" class="form-inline"
-                  onsubmit="return confirm('Supprimer l\'arc « {{ c.name|e }} » ? Cette action est irréversible.');">
-                <button type="submit" class="btn btn-danger btn-sm" aria-label="Supprimer {{ c.name|e }}" title="Supprimer">{{ icon("trash-2", 14) }}</button>
+                  data-confirm-title="Supprimer cet arc ?"
+                  data-confirm="L'arc « {{ c.name|e }} » et ses composants seront définitivement supprimés.">
+                <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ c.name|e }}" title="Supprimer">{{ icon("trash-2", 14) }}</button>
             </form>
             {% endif %}
         </div>
