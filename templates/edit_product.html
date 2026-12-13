@@ -9,6 +9,7 @@
 {% block content %}
 <h1>Modifier un produit unitaire</h1>
 <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Code (étiquette):
         <input type="text" name="tag" value="{{ product.tag or '' }}" placeholder="Ex. P-007" style="text-transform:uppercase;font-family:ui-monospace,monospace;letter-spacing:0.02em">
         <span class="muted small" style="display:block">Imprimé sur l'étiquette physique. Laissez vide pour conserver le code actuel ou en générer un automatiquement.</span>

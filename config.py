@@ -35,6 +35,16 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or ("sqlite:///" + _sqlite_path)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
+    # Sessions — drapeaux de cookie explicites.
+    # SECURE : à passer à true (SESSION_COOKIE_SECURE=1 dans .env) dès que le
+    # vhost nginx est en HTTPS ; aujourd'hui le site est servi en HTTP uniquement.
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
+    SESSION_COOKIE_SECURE = _env_bool('SESSION_COOKIE_SECURE', False)
+
+    # Limite de taille des requêtes (import CSV etc.) — 10 Mo par défaut.
+    MAX_CONTENT_LENGTH = _env_int('MAX_CONTENT_LENGTH', 10 * 1024 * 1024)
+
     # Flask-Mail — définir dans `.env` (voir `.env.example`)
     MAIL_SERVER = os.environ.get('MAIL_SERVER') or 'smtp.gmail.com'
     MAIL_PORT = _env_int('MAIL_PORT', 587)

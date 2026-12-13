@@ -131,6 +131,7 @@
         {{ products_without_tag }} produit(s) et {{ composites_without_tag }} arc(s) sans code.
     </div>
     <form method="post" action="{{ url_for('inventaire_regenerer_tags') }}" style="margin:0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="target" value="all">
         <button type="submit" class="btn btn-primary">Générer les codes</button>
     </form>
@@ -149,6 +150,7 @@
     <form method="post" action="{{ url_for('inventaire_recoder_par_categorie') }}" style="margin:12px 0 0"
           data-confirm-title="Recoder tous les produits ?"
           data-confirm="Tous les produits seront recodés selon leur catégorie. Les anciens codes (P-…) seront remplacés et les étiquettes imprimées ne correspondent plus : prévoyez de les réimprimer.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-warning btn-sm"><span class="with-icon">{{ icon("tag", 14) }} Recoder tous les produits (P→V, B, …)</span></button>
     </form>
 </div>

@@ -6,6 +6,7 @@
 {% block content %}
 <h1>Modifier une catégorie</h1>
 <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Nom: <input type="text" name="name" value="{{ category.name }}" required></label><br>
     <label>Champs disponibles:</label><br>
     <input type="checkbox" name="has_brand" value="1" {% if category.has_brand %}checked{% endif %}> Marque

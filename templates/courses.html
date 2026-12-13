@@ -68,6 +68,7 @@
                         <form method="POST" action="/delete_course/{{ course.id }}" class="form-inline"
                               data-confirm-title="Supprimer ce cours ?"
                               data-confirm="Le cours « {{ course.name }} » et ses inscriptions seront définitivement supprimés.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ course.name }}">{{ icon("trash-2", 16) }}</button>
                         </form>
                         {% elif current_user.can_manage_attendance() %}

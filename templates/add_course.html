@@ -8,6 +8,7 @@
 
 <div class="form-card">
     <form method="POST" action="{{ url_for('add_course') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label for="name">Nom du cours *</label>
             <input type="text" id="name" name="name" required placeholder="Ex: Débutants lundi matin">

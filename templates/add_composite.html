@@ -18,6 +18,7 @@
 .category-panel { width:100%; padding: 12px; border: 1px solid var(--border); border-radius: 0 0 4px 4px; background: var(--background); }
 </style>
 <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Nom/Référence: <input type="text" name="name" required></label><br>
     <label>Code (étiquette):
         <input type="text" name="tag" value="{{ suggested_tag or '' }}" placeholder="Ex. A-007 (laissez vide pour auto-générer)"

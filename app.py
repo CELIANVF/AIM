@@ -2,6 +2,8 @@ from flask import Flask, render_template, request, redirect, url_for, send_file,
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from models import (
     db,
@@ -31,6 +33,8 @@ import unicodedata
 from io import StringIO
 from functools import wraps
 import click
+import threading
+import time
 
 # Armes proposées pour les textes d'inscription (mail / PDF) — « fiche » = bow_type de l'archer
 REGISTRATION_WEAPON_CHOICES = [
@@ -1122,7 +1126,15 @@ def _inscription_row_form_state(archer, reg=None, depart_option_count=1, allowed
 
 app = Flask(__name__)
 app.config.from_object(Config)
-app.secret_key = 'your-secret-key-change-this'  # À changer en production
+# Clé de session : définie dans Config (SECRET_KEY du `.env`, unique par instance).
+# Ne surtout PAS la réassigner ici — un secret codé en dur commune la clé
+# de toutes les instances et permet de forger des cookies de session.
+# Derrière nginx (1 seul proxy de confiance) : X-Forwarded-For / X-Forwarded-Proto
+# ne sont fiables que s'ils sont pris en compte (sinon IP d'audit spoofable).
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
+
+# CSRF : Flask-WTF vérifie un jeton sur toute requête POST (formulaires + fetch).
+csrf = CSRFProtect(app)
 
 db.init_app(app)
 migrate = Migrate(app, db)
@@ -1190,6 +1202,22 @@ def _restrict_archer_to_allowed_routes():
     return redirect(url_for('archer_portal'))
 
 
+@app.after_request
+def _set_security_headers(resp):
+    """En-têtes de durcissement (complètent nginx ; CSP permissive à cause des
+    <script>/<style> inline des templates — durcissable plus tard avec des nonces)."""
+    resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    resp.headers.setdefault('X-Frame-Options', 'DENY')
+    resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    resp.headers.setdefault(
+        'Content-Security-Policy',
+        "default-src 'self'; img-src 'self' data: blob:; "
+        "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'",
+    )
+    return resp
+
+
 # Décorateurs de permission
 def require_permission(permission_type):
     """Décorateur pour vérifier les permissions de l'utilisateur"""
@@ -1249,20 +1277,80 @@ def require_permission(permission_type):
                 flash('Vous n\'avez pas la permission pour voir cette page.', 'error')
                 return redirect(url_for('index'))
             
+            elif permission_type == 'view_history' and not current_user.can_view_history():
+                flash('Vous n\'avez pas la permission pour voir l\'historique.', 'error')
+                return redirect(url_for('index'))
+            
+            elif permission_type == 'view_archers' and not current_user.can_view_archers():
+                flash('Vous n\'avez pas la permission pour voir les archers.', 'error')
+                return redirect(url_for('index'))
+            
             return f(*args, **kwargs)
         return decorated_function
     return decorator
 
 
 def get_client_ip():
-    """IP client : premier hop X-Forwarded-For (proxy de confiance), sinon remote_addr."""
-    xff = (request.headers.get('X-Forwarded-For') or '').strip()
-    if xff:
-        part = xff.split(',')[0].strip()
-        if part:
-            return part[:45]
+    """IP client : request.remote_addr, déjà résolu depuis X-Forwarded-For par
+    ProxyFix (1 seul hop de confiance = nginx). Le XFF brut n'est plus lu ici :
+    sans ProxyFix, le premier hop est contrôlé par le client (audit spoofable)."""
     addr = request.remote_addr or ''
     return (addr or 'unknown')[:45]
+
+
+# --- Anti brute-force (connexions) -------------------------------------------------
+# Fenêtre glissante en secondes, comptée en base (user_login_event) : survit aux
+# redémarrages et est partagée entre les workers gunicorn. created_at est écrit
+# par db.func.now() → en SQLite CURRENT_TIMESTAMP (UTC) ; on compare en UTC.
+_LOGIN_FAIL_WINDOW = 15 * 60
+_LOGIN_FAIL_LIMIT = 10
+_LOGIN_WINDOW_PER_IP = 50
+
+
+def _login_failures_count(username, ip, window=_LOGIN_FAIL_WINDOW):
+    """Nombre d'échecs de connexion récents pour (username, ip) ou ip seule."""
+    since_expr = func.datetime('now', f'-{int(window)} seconds')
+    q = UserLoginEvent.query.filter(
+        UserLoginEvent.success.is_(False),
+        UserLoginEvent.created_at >= since_expr,
+    )
+    if username:
+        q = q.filter(
+            func.lower(UserLoginEvent.attempted_username) == username.lower()
+        )
+    else:
+        q = q.filter(UserLoginEvent.ip_address == ip)
+    return q.count()
+
+
+def _login_blocked(username):
+    """True si la fenêtre de échecs est dépassée (par couple user+IP, ou IP seule)."""
+    ip = get_client_ip()
+    if _login_failures_count(username, ip) >= _LOGIN_FAIL_LIMIT:
+        return True
+    if _login_failures_count('', ip, window=_LOGIN_FAIL_WINDOW) >= _LOGIN_WINDOW_PER_IP:
+        return True
+    return False
+
+
+# --- Anti abus (renvoi de mot de passe archer) --------------------------------------
+# Compteur en mémoire par worker (gunicorn : 3 workers, abus limité de toute façon
+# par l'envoi d'e-mails) : 5 renvois / heure / IP.
+_RESEND_LIMIT = 5
+_RESEND_WINDOW = 60 * 60
+_resend_hits = {}  # ip -> [count, window_start]
+_resend_lock = threading.Lock()
+
+
+def _resend_throttled(ip):
+    now = time.time()
+    with _resend_lock:
+        entry = _resend_hits.get(ip)
+        if entry is None or now - entry[1] > _RESEND_WINDOW:
+            _resend_hits[ip] = [1, now]
+            return False
+        entry[0] += 1
+        return entry[0] > _RESEND_LIMIT
 
 
 def _record_login_event(*, user_id, attempted_username, success):
@@ -1306,13 +1394,22 @@ def login():
         password = request.form.get('password')
         uname_audit = (username[:80] if username else None)
 
+        # Anti brute-force : fenêtre glissante d'échecs (par couple identifiant+IP,
+        # puis par IP seule) avant même de vérifier le mot de passe.
+        if _login_blocked(username):
+            return render_template(
+                'login.html',
+                error='Trop de tentatives de connexion. Réessayez dans quelques minutes.',
+                login_username=username,
+            )
+
         user = User.query.filter_by(username=username).first() if username else None
         if user:
             if user.check_password(password):
                 login_user(user)
                 _record_login_event(user_id=user.id, attempted_username=None, success=True)
                 return redirect(url_for('index'))
-            _record_login_event(user_id=user.id, attempted_username=None, success=False)
+            _record_login_event(user_id=user.id, attempted_username=uname_audit, success=False)
             return render_template(
                 'login.html',
                 error='Nom d\'utilisateur ou mot de passe incorrect',
@@ -1354,27 +1451,34 @@ def login():
 
 @app.route('/login/resend-archer-password', methods=['POST'])
 def login_resend_archer_password():
-    """Renvoie un mot de passe provisoire par e-mail (uniquement avant la 1re connexion réussie)."""
+    """Renvoie un mot de passe provisoire par e-mail (uniquement avant la 1re connexion réussie).
+
+    Sans authentification : réponse volontairement uniforme (pas d'oracle
+    d'énumération d'e-mails) + limitation de débit par IP.
+    """
     email = (request.form.get('username') or '').strip()
+    uniform_msg = (
+        'Si un compte archer actif existe à cette adresse et n’a jamais réussi '
+        'de connexion, un nouveau mot de passe provisoire vient de lui être envoyé.'
+    )
     if not email or '@' not in email:
         flash('Adresse e-mail invalide.', 'error')
+        return redirect(url_for('login'))
+    if _resend_throttled(get_client_ip()):
+        flash('Trop de demandes de renvoi. Réessayez plus tard ou contactez le club.', 'error')
         return redirect(url_for('login'))
     archer = Archer.query.filter(
         Archer.email.isnot(None),
         func.lower(Archer.email) == email.lower(),
     ).first()
     if not archer or not archer.has_account:
-        flash('Aucun compte archer actif à cette adresse.', 'error')
+        flash(uniform_msg, 'success')
         return redirect(url_for('login'))
     if not _archer_never_logged_in_successfully(archer):
-        flash(
-            'Un nouveau mot de passe automatique n’est disponible qu’avant la première connexion. '
-            'Contactez le club en cas de besoin.',
-            'error',
-        )
+        flash(uniform_msg, 'success')
         return redirect(url_for('login'))
     ok, msg = _resend_archer_temporary_password(archer)
-    flash(msg, 'success' if ok else 'error')
+    flash(msg if ok else uniform_msg, 'success' if ok else 'success')
     return redirect(url_for('login'))
 
 @app.route('/logout')
@@ -1800,6 +1904,7 @@ def move_category(cat_id, direction):
 @app.route('/reorder_categories', methods=['POST'])
 @login_required
 @require_permission('edit')
+@csrf.exempt  # AJAX JSON (drag & drop) — le jeton est renvoyé via en-tête X-CSRFToken par categories.js
 def reorder_categories():
     data = request.get_json(silent=True)
     if not data or 'order' not in data:
@@ -2109,7 +2214,7 @@ def edit_product(prod_id):
     cats = Category.query.all()
     return render_template('edit_product.html', product=prod, categories=cats)
 
-@app.route('/duplicate_product/<int:prod_id>')
+@app.route('/duplicate_product/<int:prod_id>', methods=['POST'])
 @login_required
 @require_permission('edit')
 def duplicate_product(prod_id):
@@ -2463,6 +2568,7 @@ def _render_report_pdf(html):
 
 @app.route('/composites')
 @login_required
+@require_permission('view_equipment')
 def composites():
     # Get sort parameter from query string
     sort_by = request.args.get('sort', 'name')  # default sort by name
@@ -2673,6 +2779,7 @@ def edit_composite(comp_id):
 
 @app.route('/archers')
 @login_required
+@require_permission('view_archers')
 def archers():
     sort_by = request.args.get('sort_by', 'nom')
     sort_order = request.args.get('sort_order', 'asc')
@@ -3175,6 +3282,7 @@ def _inscription_archers_picker_payload(archers_list, inscription_archer_cat_key
 
 @app.route('/inscription_evenement', methods=['GET', 'POST'])
 @login_required
+@require_permission('view_archers')
 def inscription_evenement():
     archers_list = Archer.query.order_by(Archer.last_name.asc(), Archer.first_name.asc()).all()
     events = (
@@ -3492,6 +3600,7 @@ def inscription_evenement():
 
 @app.route('/inscription_evenement/pdf', methods=['POST'])
 @login_required
+@require_permission('view_archers')
 def inscription_evenement_pdf():
     parsed, err = _parse_inscription_evenement_form()
     if err:
@@ -4448,6 +4557,7 @@ _HISTORY_TYPES = {
 
 @app.route('/history')
 @login_required
+@require_permission('view_history')
 def history():
     kind = request.args.get('type', 'all')
     if kind not in _HISTORY_TYPES and kind != 'all':
@@ -5003,6 +5113,7 @@ def mark_attendance(course_id):
 
 @app.route('/export_products')
 @login_required
+@require_permission('view_equipment')
 def export_products():
     try:
         from io import BytesIO
@@ -5042,6 +5153,7 @@ def export_products():
 
 @app.route('/export_assignments')
 @login_required
+@require_permission('view_assignments')
 def export_assignments():
     try:
         from io import BytesIO
@@ -5089,6 +5201,7 @@ def export_assignments():
 
 @app.route('/export_composites')
 @login_required
+@require_permission('view_equipment')
 def export_composites():
     try:
         from io import BytesIO
@@ -5132,6 +5245,7 @@ def export_composites():
 
 @app.route('/export_archers')
 @login_required
+@require_permission('view_archers')
 def export_archers():
     try:
         from io import BytesIO
@@ -5732,6 +5846,7 @@ def export_products_csv():
 
 @app.route('/export_archers_csv')
 @login_required
+@require_permission('view_archers')
 def export_archers_csv():
     from io import BytesIO
     output = StringIO()
@@ -5767,6 +5882,7 @@ def export_archers_csv():
 
 @app.route('/export_composites_csv')
 @login_required
+@require_permission('view_equipment')
 def export_composites_csv():
     from io import BytesIO
     output = StringIO()
@@ -5998,11 +6114,18 @@ def add_user():
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
         role = request.form.get('role', 'responsable')
-        
+
+        if role not in ('admin', 'responsable', 'lecteur', 'entraineur', 'editeur'):
+            role = 'responsable'
+
         # Vérifier que l'utilisateur n'existe pas déjà
         if User.query.filter_by(username=username).first():
             flash(f'Un utilisateur avec le nom "{username}" existe déjà.', 'error')
             return redirect(url_for('add_user'))
+
+        if not password:
+            flash('Le mot de passe est obligatoire.', 'error')
+            return render_template('add_user.html', roles=roles, username=username, role=role)
         
         # Créer le nouvel utilisateur
         user = User(username=username, role=role)
@@ -6034,7 +6157,10 @@ def edit_user(user_id):
     if request.method == 'POST':
         new_role = request.form.get('role', user.role)
         password = request.form.get('password', '').strip()
-        
+
+        if new_role not in ('admin', 'responsable', 'lecteur', 'entraineur', 'editeur'):
+            new_role = user.role
+
         old_role = user.role
         user.role = new_role
         
@@ -6525,5 +6651,5 @@ if __name__ == '__main__':
     else:
         port = 80 if is_root else 5000
 
-    debug = os.environ.get('FLASK_DEBUG', '1') in ('1', 'true', 'True')
+    debug = os.environ.get('FLASK_DEBUG', '0') in ('1', 'true', 'True')
     app.run(debug=debug, port=port, host='0.0.0.0')

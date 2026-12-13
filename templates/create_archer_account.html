@@ -11,6 +11,7 @@
     </p>
 
     <form method="POST" class="needs-validation" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label for="email">Adresse e-mail de l'archer <span class="label-required" aria-hidden="true">*</span></label>
             <input

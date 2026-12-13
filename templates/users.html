@@ -62,11 +62,13 @@
                         <form method="POST" action="{{ url_for('reset_user_password', user_id=user.id) }}" class="form-inline"
                               data-confirm-title="Réinitialiser le mot de passe ?"
                               data-confirm="Un nouveau mot de passe provisoire sera généré pour « {{ user.username }} » et affiché une seule fois.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-outline btn-sm btn-icon" title="Réinitialiser le mot de passe" aria-label="Réinitialiser le mot de passe de {{ user.username }}">{{ icon("key-round", 16) }}</button>
                         </form>
                         <form method="POST" action="{{ url_for('delete_user', user_id=user.id) }}" class="form-inline"
                               data-confirm-title="Supprimer cet utilisateur ?"
                               data-confirm="Le compte « {{ user.username }} » sera définitivement supprimé.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ user.username }}" title="Supprimer">{{ icon("trash-2", 16) }}</button>
                         </form>
                         {% endif %}

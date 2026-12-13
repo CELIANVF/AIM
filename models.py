@@ -40,6 +40,11 @@ class User(UserMixin, db.Model):
     # Permissions spécifiques par fonctionnalité
     def can_manage_archers(self):
         return self.role in ('admin', 'responsable', 'editeur')
+
+    def can_view_archers(self):
+        """Consultation de la liste des archers (fiches, coordonnées) : tout le
+        personnel sauf « lecteur » — aligné sur la navigation latérale."""
+        return self.role in ('admin', 'responsable', 'entraineur', 'editeur')
     
     def can_manage_equipment(self):
         return self.role in ('admin', 'responsable')
@@ -204,6 +209,9 @@ class Archer(UserMixin, db.Model):
         return False
 
     def can_manage_archers(self):
+        return False
+
+    def can_view_archers(self):
         return False
 
     def can_manage_equipment(self):

@@ -15,6 +15,7 @@
 
 <div class="card u-max-w-600">
     <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label for="archer_id">Archer</label>
             <select name="archer_id" id="archer_id" required>
@@ -70,6 +71,7 @@
                     <td data-label="Statut"><code>{{ c.status }}</code></td>
                     <td class="td-actions" data-label="Action">
                         <form method="POST" action="{{ url_for('reset_composite_status', comp_id=c.id) }}" class="form-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-warning btn-sm">Rendre disponible</button>
                         </form>
                     </td>

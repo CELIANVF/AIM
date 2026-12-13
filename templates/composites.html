@@ -269,6 +269,7 @@
             <form method="POST" action="/delete_composite/{{ c.id }}" class="form-inline"
                   data-confirm-title="Supprimer cet arc ?"
                   data-confirm="L'arc « {{ c.name|e }} » et ses composants seront définitivement supprimés.">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ c.name|e }}" title="Supprimer">{{ icon("trash-2", 14) }}</button>
             </form>
             {% endif %}

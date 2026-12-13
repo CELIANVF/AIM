@@ -87,6 +87,7 @@
         <h2 style="margin-top:0">Marquer les présences</h2>
         {% if course.archers %}
             <form method="POST" action="{{ url_for('mark_attendance', course_id=course.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="form-group" style="margin-bottom:20px">
                     <label for="date">Choisir une date</label>
                     <input type="text" id="date" name="date" required value="{{ today }}">

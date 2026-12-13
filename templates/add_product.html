@@ -17,6 +17,7 @@
 
 <div class="form-card">
     <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="form-grid-2">
             <div class="form-group">
                 <label>Catégorie *</label>

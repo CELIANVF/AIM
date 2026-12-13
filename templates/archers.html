@@ -180,6 +180,7 @@
                         <form method="POST" action="/return/{{ a.current_assignment.id }}" class="form-inline"
                               data-confirm-title="Retourner l'arc ?"
                               data-confirm="L'arc {{ a.current_assignment.composite.name }} sera retourné au stock et l'archer n'aura plus d'arc assigné.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-warning btn-sm btn-icon" title="Retourner l'arc {{ a.current_assignment.composite.name }}" aria-label="Retourner l'arc {{ a.current_assignment.composite.name }}">{{ icon("undo-2", 16) }}</button>
                         </form>
                         {% else %}
@@ -190,6 +191,7 @@
                         <form method="POST" action="/delete_archer/{{ a.id }}" class="form-inline"
                               data-confirm-title="Supprimer cet archer ?"
                               data-confirm="L'archer {{ a.first_name or '' }} {{ a.last_name or '' }} et toutes ses données (assignations, inscriptions aux cours) seront définitivement supprimés.">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ a.first_name or '' }} {{ a.last_name or '' }}" title="Supprimer">{{ icon("trash-2", 16) }}</button>
                         </form>
                         {% endif %}
@@ -198,6 +200,7 @@
                             <form method="POST" action="{{ url_for('create_archer_account_row', archer_id=a.id) }}" class="form-inline"
                                   data-confirm-title="Créer un compte ?"
                                   data-confirm="Un compte sera créé et les identifiants provisoires envoyés par e-mail à {{ a.email }}.">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline btn-sm btn-icon" title="Créer un compte archer" aria-label="Créer un compte pour {{ a.first_name or '' }} {{ a.last_name or '' }}">{{ icon("lock", 16) }}</button>
                             </form>
                             {% elif current_user.can_edit() %}
