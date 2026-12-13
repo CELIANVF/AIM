@@ -2,6 +2,9 @@
 
 {% from "_icons.html" import icon %}
 {% block title %}Modifier un cours{% endblock %}
+{% block breadcrumbs %}
+  <nav class="breadcrumb"><a href="/">Accueil</a> › <a href="/courses">Cours</a> › <span>Modifier</span></nav>
+{% endblock %}
 
 {% block content %}
 <h1><span class="with-icon">{{ icon("pencil", 20) }} Modifier le cours</span></h1>

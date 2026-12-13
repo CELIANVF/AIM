@@ -23,7 +23,7 @@
 </div>
 
 {% if courses %}
-<div class="table-responsive">
+<div class="table-responsive table-responsive--stack">
     <table class="table table-sortable" style="margin:0;min-width:800px">
         <thead>
             <tr>
@@ -39,28 +39,40 @@
         <tbody>
             {% for course in courses %}
             <tr>
-                <td class="small muted td-tabular">{{ er.ref_course(course.id, course.id) }}</td>
-                <td><strong>{{ er.ref_course(course.id, course.name) }}</strong></td>
-                <td class="small">{{ days_names[course.day_of_week] }} · {{ course.start_time }} – {{ course.end_time }}</td>
-                <td>{% if course.level %}<span class="badge badge-primary">{{ course.level }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-                <td class="small">
-                    {% if course.max_archers %}max {{ course.max_archers }}{% else %}<span class="muted">—</span>{% endif %}
-                    {% if course.archers %}<br><span class="muted">{{ course.archers|length }} inscrit(s)</span>{% endif %}
+                <td class="small muted td-tabular" data-label="ID">{{ er.ref_course(course.id, course.id) }}</td>
+                <td data-label="Cours"><strong>{{ er.ref_course(course.id, course.name) }}</strong></td>
+                <td class="small" data-label="Créneau">{{ days_names[course.day_of_week] }} · {{ course.start_time }} – {{ course.end_time }}</td>
+                <td data-label="Niveau">{% if course.level %}<span class="badge badge-primary">{{ course.level }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td class="small" data-label="Inscrits">
+                    {% if course.max_archers or course.archers %}
+                        {% set _n = course.archers|length %}
+                        {% if course.max_archers %}
+                            {% set _pct = (_n / course.max_archers * 100)|round(0, 'floor') %}
+                            <span class="td-tabular" title="{{ _n }} inscrit(s) sur {{ course.max_archers }}">{{ _n }} / {{ course.max_archers }}</span>
+                            <div class="mini-progress {% if _n >= course.max_archers %}is-full{% endif %}" role="img" aria-label="{{ _pct }}% rempli" style="--pct:{{ [_pct, 100]|min }}%"><span></span></div>
+                        {% else %}
+                            <span class="td-tabular">{{ _n }} inscrit(s)</span>
+                        {% endif %}
+                    {% else %}
+                        <span class="muted">—</span>
+                    {% endif %}
                 </td>
-                <td class="small muted">{{ course.notes or '—' }}</td>
-                <td class="td-actions">
+                <td class="small muted" data-label="Notes">{{ course.notes or '—' }}</td>
+                <td class="td-actions" data-label="">
                     <div class="table-row-actions">
                         {% if current_user.can_manage_courses() %}
-                        <a class="btn btn-outline btn-sm" href="/course/{{ course.id }}/archers"><span class="with-icon">{{ icon("users", 16) }} Archers</span></a>
-                        <a class="btn btn-outline btn-sm" href="/course/{{ course.id }}/attendance"><span class="with-icon">{{ icon("check", 16) }} Présences</span></a>
-                        <a class="btn btn-outline btn-sm" href="{{ url_for('course_attendance_sheet', course_id=course.id) }}" title="Imprimer la feuille de présence"><span class="with-icon">{{ icon("printer", 16) }} Feuille</span></a>
+                        <a class="btn btn-outline btn-sm btn-icon" href="/course/{{ course.id }}/archers" aria-label="Archers du cours {{ course.name }}" title="Archers">{{ icon("users", 16) }}</a>
+                        <a class="btn btn-outline btn-sm btn-icon" href="/course/{{ course.id }}/attendance" aria-label="Présences du cours {{ course.name }}" title="Présences">{{ icon("check", 16) }}</a>
+                        <a class="btn btn-outline btn-sm btn-icon" href="{{ url_for('course_attendance_sheet', course_id=course.id) }}" title="Imprimer la feuille de présence" aria-label="Feuille de présence du cours {{ course.name }}">{{ icon("printer", 16) }}</a>
                         <a class="btn btn-outline btn-sm" href="/edit_course/{{ course.id }}" aria-label="Modifier {{ course.name }}"><span class="with-icon">{{ icon("pencil", 16) }} Modifier</span></a>
-                        <form method="POST" action="/delete_course/{{ course.id }}" class="form-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce cours ?');">
-                            <button type="submit" class="btn btn-danger btn-sm" aria-label="Supprimer {{ course.name }}"><span class="with-icon">{{ icon("trash-2", 16) }}</span></button>
+                        <form method="POST" action="/delete_course/{{ course.id }}" class="form-inline"
+                              data-confirm-title="Supprimer ce cours ?"
+                              data-confirm="Le cours « {{ course.name }} » et ses inscriptions seront définitivement supprimés.">
+                            <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ course.name }}">{{ icon("trash-2", 16) }}</button>
                         </form>
                         {% elif current_user.can_manage_attendance() %}
-                        <a class="btn btn-outline btn-sm" href="/course/{{ course.id }}/attendance"><span class="with-icon">{{ icon("check", 16) }} Présences</span></a>
-                        <a class="btn btn-outline btn-sm" href="{{ url_for('course_attendance_sheet', course_id=course.id) }}" title="Imprimer la feuille de présence"><span class="with-icon">{{ icon("printer", 16) }} Feuille</span></a>
+                        <a class="btn btn-outline btn-sm btn-icon" href="/course/{{ course.id }}/attendance" aria-label="Présences du cours {{ course.name }}" title="Présences">{{ icon("check", 16) }}</a>
+                        <a class="btn btn-outline btn-sm btn-icon" href="{{ url_for('course_attendance_sheet', course_id=course.id) }}" title="Imprimer la feuille de présence" aria-label="Feuille de présence du cours {{ course.name }}">{{ icon("printer", 16) }}</a>
                         {% endif %}
                     </div>
                 </td>

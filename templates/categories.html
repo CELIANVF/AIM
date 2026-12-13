@@ -63,7 +63,9 @@
                         <a class="btn btn-outline btn-sm" href="/edit_category/{{ cat.id }}"><span class="with-icon">{{ icon("pencil", 16) }} Modifier</span></a>
                         {% endif %}
                         {% if current_user.can_delete() %}
-                        <form method="POST" action="/delete_category/{{ cat.id }}" class="form-inline" onsubmit="return confirm('Supprimer cette catégorie et tous ses produits ? Cette action est irréversible.');">
+                        <form method="POST" action="/delete_category/{{ cat.id }}" class="form-inline"
+                              data-confirm-title="Supprimer cette catégorie ?"
+                              data-confirm="La catégorie « {{ cat.name }} » et tous ses produits seront définitivement supprimés.">
                             <button type="submit" class="btn btn-danger btn-sm" aria-label="Supprimer {{ cat.name }}"><span class="with-icon">{{ icon("trash-2", 16) }}</span></button>
                         </form>
                         {% endif %}

@@ -2756,15 +2756,25 @@ def archers():
             query = query.order_by(CourseAlias.name.desc().nullslast(), Archer.last_name.desc())
     else:
         query = query.order_by(Archer.last_name.asc())
-    
-    archs = query.all()
+
+    page = request.args.get('page', 1, type=int)
+    per_page = 50
+    from sqlalchemy import func as _sa_func
+    total = query.order_by(None).with_entities(_sa_func.count(_sa_func.distinct(Archer.id))).scalar() or 0
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = min(max(page, 1), pages)
+    archs = query.offset((page - 1) * per_page).limit(per_page).all()
     current_sort = {'by': sort_by, 'order': sort_order}
     # pass filter options
     courses = Course.query.order_by(Course.name).all()
     # distinct categories from archers
     cats = [c[0] for c in db.session.query(Archer.categorie).distinct().order_by(Archer.categorie).all() if c[0]]
     current_filters = {'q': filter_q, 'course_id': filter_course, 'has_arc': filter_has_arc, 'category': filter_category, 'min_age': filter_min_age, 'max_age': filter_max_age}
-    return render_template('archers.html', archers=archs, current_sort=current_sort, courses=courses, categories=cats, current_filters=current_filters)
+    return render_template(
+        'archers.html', archers=archs, current_sort=current_sort, courses=courses,
+        categories=cats, current_filters=current_filters,
+        page=page, pages=pages, total=total,
+    )
 
 @app.route('/add_archer', methods=['GET', 'POST'])
 @login_required
@@ -3569,7 +3579,14 @@ def search():
             return redirect(url_for('edit_composite', comp_id=tagged_composite.id))
 
     products = Product.query.filter(
-        db.or_(Product.brand.ilike(term), Product.model.ilike(term), Product.comments.ilike(term), Product.tag.ilike(term))
+        db.or_(
+            Product.brand.ilike(term),
+            Product.model.ilike(term),
+            Product.comments.ilike(term),
+            Product.tag.ilike(term),
+            # Valeurs personnalisées (colonne JSON stockée en texte) : recherche plein texte.
+            db.cast(Product.custom_values, db.Text).ilike(term),
+        )
     ).order_by(Product.brand).limit(200).all()
 
     archers = Archer.query.filter(
@@ -4422,18 +4439,43 @@ def reset_composite_status(comp_id):
     db.session.commit()
     return redirect(url_for('assign'))
 
+_HISTORY_TYPES = {
+    'assignment': ('assignment', 'assignment_return', 'product_assignment', 'product_assignment_return'),
+    'composite': ('composite_created', 'composite_change', 'composite_deleted'),
+    'product': ('product_created', 'product_updated', 'product_deleted'),
+}
+
+
 @app.route('/history')
 @login_required
 def history():
-    events = HistoryEvent.query.order_by(HistoryEvent.created_at.desc()).all()
-    assignment_events = [e for e in events if e.event_type in ('assignment', 'assignment_return', 'product_assignment', 'product_assignment_return')]
-    composite_events = [e for e in events if e.event_type in ('composite_created', 'composite_change', 'composite_deleted')]
-    product_events = [e for e in events if e.event_type in ('product_created', 'product_updated', 'product_deleted')]
+    kind = request.args.get('type', 'all')
+    if kind not in _HISTORY_TYPES and kind != 'all':
+        kind = 'all'
+    page = request.args.get('page', 1, type=int)
+    per_page = 50
+
+    query = HistoryEvent.query.order_by(HistoryEvent.created_at.desc(), HistoryEvent.id.desc())
+    if kind in _HISTORY_TYPES:
+        query = query.filter(HistoryEvent.event_type.in_(_HISTORY_TYPES[kind]))
+
+    total = query.count()
+    pages = max(1, (total + per_page - 1) // per_page)
+    page = min(max(page, 1), pages)
+    events = query.offset((page - 1) * per_page).limit(per_page).all()
+
+    assignment_events = [e for e in events if e.event_type in _HISTORY_TYPES['assignment']]
+    composite_events = [e for e in events if e.event_type in _HISTORY_TYPES['composite']]
+    product_events = [e for e in events if e.event_type in _HISTORY_TYPES['product']]
     return render_template(
         'history.html',
         assignment_events=assignment_events,
         composite_events=composite_events,
-        product_events=product_events
+        product_events=product_events,
+        kind=kind,
+        page=page,
+        pages=pages,
+        total=total,
     )
 
 _ATTENDANCE_DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
@@ -6022,6 +6064,26 @@ def edit_user(user_id):
     
     roles = ['admin', 'responsable', 'lecteur', 'entraineur']
     return render_template('edit_user.html', user=user, roles=roles)
+
+@app.route('/reset_user_password/<int:user_id>', methods=['POST'])
+@login_required
+@require_permission('admin')
+def reset_user_password(user_id):
+    """Génère un mot de passe provisoire pour un compte staff (mot de passe oublié)."""
+    from mail import generate_temporary_password
+    user = User.query.get_or_404(user_id)
+    temp_password = generate_temporary_password()
+    user.set_password(temp_password)
+    log_history(
+        event_type='user_updated',
+        entity_type='user',
+        entity_id=user.id,
+        summary=f"Mot de passe réinitialisé: {user.username}",
+        details={'changes': {'password': 'Réinitialisé (mot de passe provisoire)'}},
+    )
+    db.session.commit()
+    flash(f'Nouveau mot de passe provisoire pour « {user.username} » : {temp_password} — à communiquer et à changer dès la première connexion.', 'success')
+    return redirect(url_for('users'))
 
 @app.route('/delete_user/<int:user_id>', methods=['POST'])
 @login_required

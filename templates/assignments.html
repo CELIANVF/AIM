@@ -103,8 +103,9 @@
                 <span class="small muted loan-item__date">{{ ass.date_assigned.strftime('%d/%m/%Y') }}</span>
                 {% if current_user.can_manage_assignments_for_coach() %}
                 <form method="post" action="{{ url_for('return_assignment', assign_id=ass.id) }}" class="form-inline"
-                      onsubmit="return confirm('Retourner {{ ass.composite.name|e }} ?');">
-                    <button class="btn btn-outline btn-sm" type="submit" title="Retourner cet arc">{{ icon("undo-2", 16) }}</button>
+                      data-confirm-title="Retourner l'arc ?"
+                      data-confirm="L'arc {{ ass.composite.name|e }} sera retourné au stock.">
+                    <button class="btn btn-outline btn-sm btn-icon" type="submit" title="Retourner cet arc" aria-label="Retourner {{ ass.composite.name|e }}">{{ icon("undo-2", 16) }}</button>
                 </form>
                 {% endif %}
             </li>
@@ -120,8 +121,9 @@
                 <span class="small muted loan-item__date">{{ pa.date_assigned.strftime('%d/%m/%Y') }}</span>
                 {% if current_user.can_manage_assignments_for_coach() %}
                 <form method="post" action="{{ url_for('return_product_assignment', passign_id=pa.id) }}" class="form-inline"
-                      onsubmit="return confirm('Retourner ce produit ?');">
-                    <button class="btn btn-outline btn-sm" type="submit" title="Retourner ce produit">{{ icon("undo-2", 16) }}</button>
+                      data-confirm-title="Retourner ce produit ?"
+                      data-confirm="Ce produit sera retourné au stock.">
+                    <button class="btn btn-outline btn-sm btn-icon" type="submit" title="Retourner ce produit" aria-label="Retourner ce produit">{{ icon("undo-2", 16) }}</button>
                 </form>
                 {% endif %}
             </li>

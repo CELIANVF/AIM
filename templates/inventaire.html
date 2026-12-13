@@ -31,10 +31,10 @@
         text-transform: uppercase;
     }
     .inv-scan-form input[name="q"]:focus {
-        outline: 2px solid var(--text);
+        outline: 2px solid var(--primary);
         outline-offset: 0;
-        border-color: var(--text);
-        box-shadow: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px var(--primary-light);
     }
     .inv-cards-grid {
         display: grid;
@@ -147,8 +147,9 @@
         · <strong>A</strong> arcs
     </p>
     <form method="post" action="{{ url_for('inventaire_recoder_par_categorie') }}" style="margin:12px 0 0"
-          onsubmit="return confirm('Recoder tous les produits selon leur catégorie ? Les anciens codes P-… seront remplacés. Réimprimez les étiquettes.');">
-        <button type="submit" class="btn btn-outline btn-sm">Recoder tous les produits (P→V, B, …)</button>
+          data-confirm-title="Recoder tous les produits ?"
+          data-confirm="Tous les produits seront recodés selon leur catégorie. Les anciens codes (P-…) seront remplacés et les étiquettes imprimées ne correspondent plus : prévoyez de les réimprimer.">
+        <button type="submit" class="btn btn-warning btn-sm"><span class="with-icon">{{ icon("tag", 14) }} Recoder tous les produits (P→V, B, …)</span></button>
     </form>
 </div>
 {% endif %}

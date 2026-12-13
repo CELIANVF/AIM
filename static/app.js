@@ -196,3 +196,158 @@
     run();
   }
 })();
+
+/**
+ * AIM — menus déroulants, confirmation modale et recherche mobile.
+ * (Ajouts suite à la revue UI/UX de déc. 2026.)
+ */
+(function () {
+  'use strict';
+
+  /* ---------- Menus déroulants ([data-menu]) ---------- */
+  function initMenus() {
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-menu] .menu__btn, [data-menu].menu__btn');
+      var openMenus = Array.prototype.slice.call(document.querySelectorAll('.menu.is-open'));
+      if (btn) {
+        var menu = btn.closest('.menu');
+        var willOpen = !menu.classList.contains('is-open');
+        openMenus.forEach(function (m) { m.classList.remove('is-open'); var b = m.querySelector('.menu__btn'); if (b) b.setAttribute('aria-expanded', 'false'); });
+        if (willOpen) {
+          menu.classList.add('is-open');
+          btn.setAttribute('aria-expanded', 'true');
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      openMenus.forEach(function (m) {
+        if (!m.contains(e.target)) {
+          m.classList.remove('is-open');
+          var b = m.querySelector('.menu__btn');
+          if (b) b.setAttribute('aria-expanded', 'false');
+        }
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var open = document.querySelector('.menu.is-open');
+      if (!open) return;
+      open.classList.remove('is-open');
+      var b = open.querySelector('.menu__btn');
+      if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+    });
+  }
+
+  /* ---------- Recherche mobile (icône qui déplie) ---------- */
+  function initMobileSearch() {
+    var toggle = document.querySelector('[data-search-toggle]');
+    var search = document.querySelector('.top-bar .search');
+    if (!toggle || !search) return;
+    toggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = search.classList.toggle('search--open');
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) {
+        var input = search.querySelector('input');
+        if (input) input.focus();
+      }
+    });
+    document.addEventListener('click', function (e) {
+      if (!search.classList.contains('search--open')) return;
+      if (search.contains(e.target) || toggle.contains(e.target)) return;
+      search.classList.remove('search--open');
+      toggle.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  /* ---------- Confirmation modale (forms avec data-confirm) ---------- */
+  var modalRoot = null;
+  function ensureModal() {
+    if (modalRoot) return modalRoot;
+    modalRoot = document.createElement('div');
+    modalRoot.className = 'aim-modal-root';
+    modalRoot.innerHTML =
+      '<div class="aim-modal-backdrop" data-modal-close></div>' +
+      '<div class="aim-modal" role="alertdialog" aria-modal="true" aria-labelledby="aim-modal-title" aria-describedby="aim-modal-text">' +
+      '  <div class="aim-modal__icon" aria-hidden="true"><i data-lucide="triangle-alert" style="width:20px;height:20px"></i></div>' +
+      '  <h2 id="aim-modal-title">Confirmation</h2>' +
+      '  <p id="aim-modal-text"></p>' +
+      '  <div class="aim-modal__actions">' +
+      '    <button type="button" class="btn btn-outline" data-modal-cancel>Annuler</button>' +
+      '    <button type="button" class="btn btn-danger" data-modal-ok>Confirmer</button>' +
+      '  </div>' +
+      '</div>';
+    document.body.appendChild(modalRoot);
+    if (window.aimRefreshIcons) window.aimRefreshIcons(modalRoot);
+    return modalRoot;
+  }
+
+  function initConfirm() {
+    var pendingForm = null;
+    var lastFocus = null;
+
+    function close() {
+      if (!modalRoot) return;
+      modalRoot.classList.remove('is-open');
+      if (pendingForm) {
+        var bs = pendingForm.querySelectorAll('.is-loading');
+        for (var i = 0; i < bs.length; i++) bs[i].classList.remove('is-loading');
+      }
+      pendingForm = null;
+      document.removeEventListener('keydown', onKey, true);
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+    }
+    function open(form, message) {
+      var root = ensureModal();
+      pendingForm = form;
+      lastFocus = document.activeElement;
+      root.querySelector('#aim-modal-text').textContent = message;
+      root.querySelector('#aim-modal-title').textContent =
+        form.getAttribute('data-confirm-title') || 'Confirmation';
+      root.classList.add('is-open');
+      document.addEventListener('keydown', onKey, true);
+      root.querySelector('[data-modal-cancel]').focus();
+    }
+
+    // Intercepte les soumissions des formulaires porteurs de data-confirm.
+    document.addEventListener('submit', function (e) {
+      var form = e.target;
+      if (!form || form.tagName !== 'FORM') return;
+      var msg = form.getAttribute('data-confirm');
+      if (!msg || form.hasAttribute('data-confirmed')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      open(form, msg);
+    }, true);
+
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-modal-close]') || e.target.closest('[data-modal-cancel]')) {
+        close();
+        return;
+      }
+      var ok = e.target.closest('[data-modal-ok]');
+      if (ok && pendingForm) {
+        var form = pendingForm;
+        form.setAttribute('data-confirmed', '1');
+        close();
+        if (form.requestSubmit) form.requestSubmit();
+        else form.submit();
+      }
+    });
+  }
+
+  function run() {
+    initMenus();
+    initMobileSearch();
+    initConfirm();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', run);
+  } else {
+    run();
+  }
+})();

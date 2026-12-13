@@ -14,22 +14,45 @@
         {% if current_user.can_edit() %}
         <a class="btn btn-primary" href="/add_product"><span class="with-icon">{{ icon("plus", 16) }} Ajouter un produit</span></a>
         {% endif %}
-        <a class="btn btn-outline" href="{{ url_for('inventaire_etiquettes', kind='products') }}">Étiquettes</a>
-        <a class="btn btn-outline" href="/export_products"><span class="with-icon">{{ icon("file-text", 16) }} Exporter PDF</span></a>
-        <a class="btn btn-outline" href="/export_products_csv"><span class="with-icon">{{ icon("chart-bar", 16) }} Exporter CSV</span></a>
+        <a class="btn btn-outline" href="{{ url_for('inventaire_etiquettes', kind='products') }}"><span class="with-icon">{{ icon("tag", 16) }} Étiquettes</span></a>
+        <div class="menu" data-menu>
+            <button type="button" class="btn btn-outline menu__btn" aria-haspopup="true" aria-expanded="false">
+                <span class="with-icon">{{ icon("download", 16) }} Exporter <span class="menu__caret">{{ icon("chevron-down", 14) }}</span></span>
+            </button>
+            <div class="menu__list">
+                <a href="/export_products"><span class="with-icon">{{ icon("file-text", 16) }} Exporter PDF</span></a>
+                <a href="/export_products_csv"><span class="with-icon">{{ icon("chart-bar", 16) }} Exporter CSV</span></a>
+            </div>
+        </div>
     </div>
 </div>
 
 <div id="product-tabs-container">
-    <label class="check-row" for="unassigned-checkbox">
-        <input type="checkbox" id="unassigned-checkbox">
-        <span>Afficher uniquement les produits non attribués</span>
-    </label>
-    <div id="product-tabs" class="tabs" role="group" aria-label="Filtrer par catégorie">
-        <button type="button" class="tab active" data-filter="all" aria-pressed="true">Tous</button>
-        {% for cat in categories %}
+    <div class="products-toolbar">
+        <label class="check-row" for="unassigned-checkbox">
+            <input type="checkbox" id="unassigned-checkbox">
+            <span>Non attribués uniquement</span>
+        </label>
+        <div id="product-tabs" class="tabs" role="group" aria-label="Filtrer par catégorie">
+            <button type="button" class="tab active" data-filter="all" aria-pressed="true">Tous</button>
+            {% for cat in categories %}
             <button type="button" class="tab" data-filter="{{ cat.name|e }}" aria-pressed="false">{{ cat.name }}</button>
-        {% endfor %}
+            {% endfor %}
+        </div>
+    </div>
+    <div class="products-toolbar" id="products-toolbar">
+        <label for="global-sort">Trier</label>
+        <select id="global-sort" class="sort-select">
+            <option value="">—</option>
+        </select>
+        <label for="global-filter-field">Filtrer</label>
+        <select id="global-filter-field" class="filter-field">
+            <option value="any">Texte</option>
+        </select>
+        <input id="global-filter-input" class="filter-value-input" type="text" placeholder="Valeur libre (ex: 23 gauchère)" aria-label="Valeur du filtre">
+        <select id="global-filter-select" class="filter-value-select" aria-label="Valeur du filtre" style="display:none"></select>
+        <button type="button" class="btn btn-outline btn-sm" id="global-filter-apply">Appliquer</button>
+        <button type="button" class="btn btn-outline btn-sm" id="global-filter-clear">Réinitialiser</button>
     </div>
 </div>
 
@@ -43,30 +66,8 @@
             <span>{{ cat.name }} ({{ products_by_category|length }})</span>
             <span class="accordion-icon" aria-hidden="true">{{ icon("chevron-down", 14) }}</span>
         </button>
-        <div class="accordion-controls">
-            <label class="small muted" for="sort-{{ cat.id }}">Trier</label>
-            <select id="sort-{{ cat.id }}" class="sort-select">
-                <option value="brand">Marque</option>
-                <option value="state">État</option>
-                <option value="size">Taille</option>
-                <option value="model">Modèle</option>
-            </select>
-
-            <label class="small muted" for="filter-field-{{ cat.id }}">Filtrer</label>
-            <select id="filter-field-{{ cat.id }}" class="filter-field">
-                <option value="any">Texte</option>
-                <option value="brand">Marque</option>
-                <option value="state">État</option>
-                <option value="size">Taille</option>
-                <option value="model">Modèle</option>
-            </select>
-            <input class="filter-value-input" type="text" placeholder="Valeur libre (ex: 23 gauchère)" aria-label="Valeur du filtre pour {{ cat.name }}">
-            <select class="filter-value-select" aria-label="Valeur du filtre pour {{ cat.name }}"></select>
-            <button type="button" class="btn btn-outline btn-sm btn-apply-filter">Appliquer</button>
-            <button type="button" class="btn btn-outline btn-sm btn-clear-filter">Réinitialiser</button>
-        </div>
         <div class="accordion-content">
-            <div class="table-responsive">
+            <div class="table-responsive table-responsive--stack">
             <table class="table table-sortable" style="margin:0;min-width:940px">
                 <thead>
                     <tr>
@@ -103,64 +104,55 @@
             <tr class="item" data-brand="{{ p.brand|e }}" data-state="{{ p.state|e }}" data-size="{{ p.size|e }}" data-model="{{ p.model|e }}" data-power="{{ p.power|e }}" data-location="{{ p.location|e }}" data-comments="{{ p.comments|e }}" data-status="{{ _status_label }}"
                 {% if p.custom_values %}
                     {% for k, v in p.custom_values.items() %}
-                        data-custom-{{ k.replace(' ', '_')|lower }}="{{ v|e }}"
+                    data-custom-{{ k.replace(' ', '_')|lower }}="{{ v|e }}"
                     {% endfor %}
                 {% endif %}>
-                <td class="small muted td-tabular">{{ er.ref_product(p.id, p.id) }}</td>
-                <td class="td-tabular">
+                <td class="small muted td-tabular" data-label="ID">{{ er.ref_product(p.id, p.id) }}</td>
+                <td class="td-tabular" data-label="Code">
                     {% if p.tag %}
                         <code style="font-weight:600;letter-spacing:0.02em">{{ p.tag }}</code>
                     {% else %}
                         <span class="muted">—</span>
                     {% endif %}
                 </td>
-                <td>
+                <td data-label="Statut">
                     {% if direct_loan %}
                         {% set _who = direct_loan.archer.name if direct_loan.archer else ('#' ~ direct_loan.archer_id) %}
-                        <span class="badge badge-warning product-assign-badge product-assign-badge--static">
+                        <span class="badge badge-warning product-assign-badge" title="{{ _who }}">
                             Assigné
-                            <span class="product-assign-refs">
-                                {% if current_user.can_edit() %}
-                                <a class="product-assign-ref" href="{{ url_for('edit_archer', archer_id=direct_loan.archer_id) }}" title="Fiche archer"><span class="product-assign-ref-label">Archer</span> {{ _who }}</a>
-                                {% else %}
-                                <span class="product-assign-ref"><span class="product-assign-ref-label">Archer</span> {{ _who }}</span>
-                                {% endif %}
-                            </span>
+                            {% if current_user.can_edit() %}
+                            <a class="product-assign-ref" href="{{ url_for('edit_archer', archer_id=direct_loan.archer_id) }}" title="Fiche de {{ _who }}">
+                                <span class="product-assign-ref-label">Archer</span> {{ _who }}
+                            </a>
+                            {% else %}
+                            <span class="product-assign-ref"><span class="product-assign-ref-label">Archer</span> {{ _who }}</span>
+                            {% endif %}
                         </span>
                     {% elif assigned_comps %}
                         {% set _ac = assigned_comps[0] %}
                         {% set _loan = (_ac.assignments|rejectattr('date_returned')|list)|first %}
                         {% set _who = (_loan.archer.name if _loan and _loan.archer else ('#' ~ _loan.archer_id if _loan else None)) %}
                         {% set _arc_name = _ac.name or ('#' ~ _ac.id) %}
-                        <span class="badge badge-warning product-assign-badge product-assign-badge--static">
+                        <span class="badge badge-warning product-assign-badge" title="{{ _who }} — arc {{ _arc_name }}">
                             Assigné
-                            <span class="product-assign-refs">
-                                {% if _loan %}
-                                    {% if current_user.can_edit() %}
-                                    <a class="product-assign-ref" href="{{ url_for('edit_archer', archer_id=_loan.archer_id) }}" title="Fiche archer"><span class="product-assign-ref-label">Archer</span> {{ _who }}</a>
-                                    {% else %}
-                                    <span class="product-assign-ref"><span class="product-assign-ref-label">Archer</span> {{ _who }}</span>
-                                    {% endif %}
-                                {% endif %}
-                                {% if current_user.can_edit() %}
-                                <a class="product-assign-ref" href="{{ url_for('edit_composite', comp_id=_ac.id) }}" title="Ouvrir l’arc"><span class="product-assign-ref-label">Arc</span> {{ _arc_name }}</a>
-                                {% else %}
-                                <span class="product-assign-ref"><span class="product-assign-ref-label">Arc</span> {{ _arc_name }}</span>
-                                {% endif %}
-                            </span>
+                            {% if _loan %}
+                            <a class="product-assign-ref" href="{{ url_for('edit_archer', archer_id=_loan.archer_id) }}" title="Fiche de {{ _who }} (arc {{ _arc_name }})">
+                                <span class="product-assign-ref-label">Archer</span> {{ _who }}
+                            </a>
+                            {% endif %}
                         </span>
                     {% elif comps %}
                         {% set _mc = comps[0] %}
                         {% set _arc_name = _mc.name or ('#' ~ _mc.id) %}
-                        <span class="badge badge-primary product-assign-badge product-assign-badge--static">
+                        <span class="badge badge-primary product-assign-badge">
                             Monté
-                            <span class="product-assign-refs">
-                                {% if current_user.can_edit() %}
-                                <a class="product-assign-ref" href="{{ url_for('edit_composite', comp_id=_mc.id) }}" title="Ouvrir l’arc"><span class="product-assign-ref-label">Arc</span> {{ _arc_name }}</a>
-                                {% else %}
-                                <span class="product-assign-ref"><span class="product-assign-ref-label">Arc</span> {{ _arc_name }}</span>
-                                {% endif %}
-                            </span>
+                            {% if current_user.can_edit() %}
+                            <a class="product-assign-ref" href="{{ url_for('edit_composite', comp_id=_mc.id) }}" title="Ouvrir l’arc {{ _arc_name }}">
+                                <span class="product-assign-ref-label">Arc</span> {{ _arc_name }}
+                            </a>
+                            {% else %}
+                            <span class="product-assign-ref"><span class="product-assign-ref-label">Arc</span> {{ _arc_name }}</span>
+                            {% endif %}
                         </span>
                     {% elif p.state == 'stock' %}
                         <span class="badge badge-success">Dispo</span>
@@ -170,13 +162,13 @@
                         <span class="small muted">{{ p.state or '—' }}</span>
                     {% endif %}
                 </td>
-                <td><strong>{% if p.brand %}{{ er.ref_product(p.id, p.brand) }}{% else %}—{% endif %}</strong></td>
-                <td class="small">{% if p.model %}{{ er.ref_product(p.id, p.model) }}{% else %}—{% endif %}</td>
-                <td class="small">{% if p.size %}{{ p.size }}{% if p.category and p.category.field_units and p.category.field_units.get('size') %} {{ p.category.field_units.get('size') }}{% endif %}{% else %}—{% endif %}</td>
-                <td class="small">{% if p.power %}{{ p.power }}{% if p.category and p.category.field_units and p.category.field_units.get('power') %} {{ p.category.field_units.get('power') }}{% endif %}{% else %}—{% endif %}</td>
-                <td class="small">{{ p.location or '—' }}</td>
-                <td class="small">{{ p.state or '—' }}</td>
-                <td class="small">
+                <td data-label="Marque"><strong>{% if p.brand %}{{ er.ref_product(p.id, p.brand) }}{% else %}—{% endif %}</strong></td>
+                <td class="small" data-label="Modèle">{% if p.model %}{{ er.ref_product(p.id, p.model) }}{% else %}—{% endif %}</td>
+                <td class="small" data-label="Taille">{% if p.size %}{{ p.size }}{% if p.category and p.category.field_units and p.category.field_units.get('size') %} {{ p.category.field_units.get('size') }}{% endif %}{% else %}—{% endif %}</td>
+                <td class="small" data-label="Puissance">{% if p.power %}{{ p.power }}{% if p.category and p.category.field_units and p.category.field_units.get('power') %} {{ p.category.field_units.get('power') }}{% endif %}{% else %}—{% endif %}</td>
+                <td class="small" data-label="Lieu">{{ p.location or '—' }}</td>
+                <td class="small" data-label="État">{{ p.state or '—' }}</td>
+                <td class="small" data-label="Détails">
                     {% set cat_cf = p.category.custom_fields if p.category and p.category.custom_fields else None %}
                     {% if cat_cf %}
                         {%- set parts = cat_cf.split(',') -%}
@@ -184,27 +176,28 @@
                             {%- set label = part.split(':')[0].strip() -%}
                             {%- set key = label.lower() -%}
                             {%- set val = (p.custom_values[key] if p.custom_values and key in p.custom_values else '') -%}
-                            {% if val %}<div><span class="muted">{{ label }}:</span> {{ val }}</div>{% endif %}
+                            {% if val and val|trim(' -—') %}<div><span class="muted">{{ label }}:</span> {{ val }}</div>{% endif %}
                         {%- endfor -%}
                     {% elif p.custom_values %}
                         {% for k, v in p.custom_values.items() %}
-                            {% if v %}<div><span class="muted">{{ k }}:</span> {{ v }}</div>{% endif %}
+                            {% if v and v|trim(' -—') %}<div><span class="muted">{{ k }}:</span> {{ v }}</div>{% endif %}
                         {% endfor %}
                     {% endif %}
-                    {% if p.comments %}
-                        <div class="muted" style="margin-top:4px"><span class="with-icon">{{ icon("message-circle", 14) }} {{ p.comments }}</div>
+                    {% if p.comments and p.comments|trim(' -—') %}
+                    <div class="muted" style="margin-top:4px"><span class="with-icon">{{ icon("message-circle", 14) }}{{ p.comments }}</span></div>
                     {% endif %}
-                    {% if not cat_cf and not p.custom_values and not p.comments %}<span class="muted">—</span>{% endif %}
+                    {% set _has_any = (cat_cf or p.custom_values or p.comments) %}
+                    {% if not _has_any %}<span class="muted">—</span>{% endif %}
                 </td>
-                <td style="text-align:right">
+                <td class="td-actions" style="text-align:right" data-label="">
                     <div class="table-row-actions">
                         {% if current_user.can_edit() %}
                         <a class="btn btn-outline btn-sm" href="/edit_product/{{ p.id }}" aria-label="Modifier {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("pencil", 16) }} Modifier</span></a>
                         <a class="btn btn-secondary btn-sm" href="/duplicate_product/{{ p.id }}" aria-label="Dupliquer {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("clipboard-list", 16) }} Dupliquer</span></a>
                         {% endif %}
                         {% if current_user.can_delete() %}
-                        <form method="POST" action="/delete_product/{{ p.id }}" class="form-inline" onsubmit="return confirm('Êtes-vous sûr de vouloir supprimer ce produit ? Cette action est irréversible.');">
-                            <button type="submit" class="btn btn-danger btn-sm" aria-label="Supprimer {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("trash-2", 16) }}</span></button>
+                        <form method="POST" action="/delete_product/{{ p.id }}" class="form-inline" data-confirm-title="Supprimer ce produit ?" data-confirm="Le produit « {{ p.brand or '' }} {{ p.model or '' }} »{% if p.tag %} ({{ p.tag }}){% endif %} et ses assignations seront définitivement supprimés.">
+                            <button type="submit" class="btn btn-danger btn-sm btn-icon" aria-label="Supprimer {{ p.brand or 'ce produit' }}"><span class="with-icon">{{ icon("trash-2", 16) }}</span></button>
                         </form>
                         {% endif %}
                     </div>
@@ -231,17 +224,11 @@
 function toggleAccordion(header) {
     const acc = header.closest('.accordion');
     if (!acc) return;
-    const controls = acc.querySelector('.accordion-controls');
     const content = acc.querySelector('.accordion-content');
     const collapsed = header.classList.toggle('collapsed');
     header.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    if (controls) controls.classList.toggle('collapsed', collapsed);
     if (content) content.classList.toggle('collapsed', collapsed);
 }
-</script>
-<script>
-// Filter products by category using tabs at the top
-// includes a special "unassigned" filter to mimic previous behaviour
 
 document.addEventListener('DOMContentLoaded', function(){
     const tabContainer = document.getElementById('product-tabs');
@@ -254,6 +241,110 @@ document.addEventListener('DOMContentLoaded', function(){
         header.addEventListener('click', () => toggleAccordion(header));
     });
 
+    /* ---------- Value map over every item (global sort/filter) ---------- */
+    const valueMap = {};
+    accordions.forEach(acc => {
+        Array.from(acc.querySelectorAll('.item')).forEach(it => {
+            Array.from(it.attributes).forEach(a => {
+                if (!a.name.startsWith('data-')) return;
+                const val = (a.value || '').trim();
+                if (!val) return;
+                if (!valueMap[a.name]) valueMap[a.name] = new Set();
+                valueMap[a.name].add(val);
+            });
+        });
+    });
+    const baseLabels = {brand: 'Marque', state: 'État', size: 'Taille', model: 'Modèle', location: 'Lieu', power: 'Puissance'};
+    const available = ['brand','state','size','model','location','power'].filter(k => valueMap['data-' + k]);
+    const customKeys = Object.keys(valueMap).filter(k => k.startsWith('data-custom-'));
+    const labelFor = (k) => {
+        const base = k.replace(/^data-/, '');
+        if (baseLabels[base]) return baseLabels[base];
+        return base.replace(/^custom[-_]/, '').replace(/_/g, ' ').replace(/\w/g, c => c.toUpperCase());
+    };
+
+    const sortSelect = document.getElementById('global-sort');
+    const fieldSelect = document.getElementById('global-filter-field');
+    const valueInput = document.getElementById('global-filter-input');
+    const valueSelect = document.getElementById('global-filter-select');
+    const applyBtn = document.getElementById('global-filter-apply');
+    const clearBtn = document.getElementById('global-filter-clear');
+
+    if (sortSelect) {
+        available.forEach(key => {
+            const opt = document.createElement('option');
+            opt.value = key; opt.textContent = labelFor('data-' + key);
+            sortSelect.appendChild(opt);
+        });
+        customKeys.forEach(k => {
+            const opt = document.createElement('option');
+            opt.value = k; opt.textContent = labelFor(k);
+            sortSelect.appendChild(opt);
+        });
+    }
+    if (fieldSelect) {
+        available.forEach(key => {
+            const opt = document.createElement('option');
+            opt.value = 'data-' + key; opt.textContent = labelFor('data-' + key);
+            fieldSelect.appendChild(opt);
+        });
+        customKeys.forEach(k => {
+            const opt = document.createElement('option');
+            opt.value = k; opt.textContent = labelFor(k);
+            fieldSelect.appendChild(opt);
+        });
+    }
+
+    function allItems(){
+        return accordions.flatMap(acc => Array.from(acc.querySelectorAll('.item')));
+    }
+
+    function matchesFilter(item, field, value){
+        if (!value) return true;
+        const terms = value.toLowerCase().split(/\s+/).filter(Boolean);
+        let source = '';
+        if (field === 'any') source = item.textContent || '';
+        else source = item.getAttribute(field) || '';
+        source = source.toLowerCase();
+        return terms.every(t => source.indexOf(t) !== -1);
+    }
+
+    function applyToolbar(){
+        const sortBy = sortSelect ? sortSelect.value : '';
+        const field = fieldSelect ? fieldSelect.value : 'any';
+        let value = '';
+        if (field === 'any') {
+            value = valueInput ? valueInput.value.trim() : '';
+        } else if (valueSelect && valueSelect.style.display !== 'none') {
+            value = (valueSelect.value || '').trim();
+        } else {
+            value = valueInput ? valueInput.value.trim() : '';
+        }
+        allItems().forEach(it => {
+            it.style.display = matchesFilter(it, field, value) ? '' : 'none';
+        });
+        if (sortBy) {
+            accordions.forEach(acc => {
+                const tbody = acc.querySelector('tbody');
+                if (!tbody) return;
+                const visible = Array.from(tbody.querySelectorAll('.item')).filter(i => i.style.display !== 'none');
+                visible.sort((a, b) => {
+                    const getVal = (el, key) => (el.getAttribute(key.startsWith('data-custom-') ? key : ('data-' + key)) || '').toLowerCase();
+                    const va = getVal(a, sortBy), vb = getVal(b, sortBy);
+                    const na = parseFloat(va.replace(/[^0-9.,-]/g, ''));
+                    const nb = parseFloat(vb.replace(/[^0-9.,-]/g, ''));
+                    if (!isNaN(na) && !isNaN(nb)) return na - nb;
+                    if (va < vb) return -1;
+                    if (va > vb) return 1;
+                    return 0;
+                });
+                visible.forEach(v => tbody.appendChild(v));
+            });
+        }
+        applyTabs();
+    }
+
+    /* ---------- Tabs + "non attribués" ---------- */
     function setActive(btn){
         buttons.forEach((b) => {
             b.classList.remove('active');
@@ -264,243 +355,99 @@ document.addEventListener('DOMContentLoaded', function(){
         btn.setAttribute('aria-pressed', 'true');
     }
 
-    function applyFilters(){
-        const activeBtn = buttons.find(b=>b.classList.contains('active'));
+    function applyTabs(){
+        const activeBtn = buttons.find(b => b.classList.contains('active'));
         const filter = activeBtn ? activeBtn.getAttribute('data-filter') : 'all';
         const justUnassigned = checkbox && checkbox.checked;
-
         accordions.forEach(acc => {
             const cat = acc.getAttribute('data-category');
             let showAcc = (filter === 'all' || cat === filter);
             let hasMatch = false;
             if (showAcc) {
-                const items = Array.from(acc.querySelectorAll('.item'));
-                items.forEach(it => {
-                    let showItem = true;
-                    if (justUnassigned) {
-                        const status = (it.getAttribute('data-status') || '').toLowerCase();
-                        showItem = (status === 'monté' || status === 'disponible');
+                Array.from(acc.querySelectorAll('.item')).forEach(it => {
+                    let showItem = it.style.display !== 'none';
+                    if (showItem && justUnassigned) {
+                        showItem = ((it.getAttribute('data-status') || '').toLowerCase() !== 'assigné');
                     }
                     it.style.display = showItem ? '' : 'none';
                     if (showItem) hasMatch = true;
                 });
-                showAcc = hasMatch;
             }
             acc.style.display = showAcc ? '' : 'none';
+            const header = acc.querySelector('.accordion-header');
+            const count = acc.querySelector('.accordion-header span');
+            if (header && count && justUnassigned) {
+                // keep header count as-is; visibility handled above
+            }
+        });
+        // hide accordions left empty by the toolbar filter
+        accordions.forEach(acc => {
+            if (acc.style.display === 'none') return;
+            const anyVisible = Array.from(acc.querySelectorAll('.item')).some(i => i.style.display !== 'none');
+            acc.style.display = anyVisible ? '' : 'none';
         });
     }
 
-    // persist selection in localStorage
     buttons.forEach(btn => {
         btn.addEventListener('click', function(){
             setActive(this);
             localStorage.setItem('products.filter', this.getAttribute('data-filter'));
-            applyFilters();
+            applyTabs();
         });
     });
-
     if (checkbox) {
         checkbox.addEventListener('change', function(){
             localStorage.setItem('products.unassigned', this.checked);
-            applyFilters();
+            applyTabs();
         });
     }
-
-    // restore saved state or default
     const savedFilter = localStorage.getItem('products.filter');
     const savedUnassigned = localStorage.getItem('products.unassigned');
-    if (checkbox && savedUnassigned !== null) {
-        checkbox.checked = savedUnassigned === 'true';
-    }
+    if (checkbox && savedUnassigned !== null) checkbox.checked = savedUnassigned === 'true';
     if (savedFilter) {
-        const btn = buttons.find(b=>b.getAttribute('data-filter')===savedFilter);
+        const btn = buttons.find(b => b.getAttribute('data-filter') === savedFilter);
         if (btn) setActive(btn);
     }
 
-    applyFilters();
-});
-</script>
-<script>
-// Per-accordion sort & filter
-document.addEventListener('DOMContentLoaded', function(){
-    const accordions = Array.from(document.querySelectorAll('.accordion'));
-    accordions.forEach(acc => {
-        const content = acc.querySelector('.accordion-content');
-        if (!content) return;
-        const items = () => Array.from(content.querySelectorAll('.item'));
-
-        // build value maps for fields (brand, state, size, model, custom-*)
-        const valueMap = {};
-        const itsAll = Array.from(content.querySelectorAll('.item'));
-        itsAll.forEach(it => {
-            Array.from(it.attributes).forEach(a => {
-                if (!a.name.startsWith('data-')) return;
-                const key = a.name; // e.g. data-brand or data-custom-foo
-                const val = (a.value || '').trim();
-                if (!val) return;
-                if (!valueMap[key]) valueMap[key] = new Set();
-                valueMap[key].add(val);
-            });
-        });
-
-        // populate sort-select and filter-field only with fields present for this category
-        const filterSelect = acc.querySelector('.filter-field');
-        const sortSelect = acc.querySelector('.sort-select');
-        const baseLabels = {brand: 'Marque', state: 'État', size: 'Taille', model: 'Modèle', location: 'Lieu', power: 'Puissance'};
-
-        // build array of available base fields (check data- keys)
-        const available = [];
-        if (valueMap['data-brand']) available.push('brand');
-        if (valueMap['data-state']) available.push('state');
-        if (valueMap['data-size']) available.push('size');
-        if (valueMap['data-model']) available.push('model');
-        if (valueMap['data-location']) available.push('location');
-        if (valueMap['data-power']) available.push('power');
-
-        // custom fields as full data- keys
-        const customKeys = Object.keys(valueMap).filter(k => k.startsWith('data-custom-'));
-
-        // populate sort select (only available fields + custom)
-        if (sortSelect) {
-            sortSelect.innerHTML = '';
-            // prefer brand first if present
-            available.forEach(key => {
-                const opt = document.createElement('option');
-                opt.value = key;
-                opt.textContent = baseLabels[key] || key;
-                sortSelect.appendChild(opt);
-            });
-            customKeys.forEach(k => {
-                const display = k.replace('data-custom-','').replace(/_/g,' ').replace(/\\w/g, c => c.toUpperCase());
-                const opt = document.createElement('option');
-                opt.value = k; // full data- name
-                opt.textContent = display;
-                sortSelect.appendChild(opt);
-            });
-        }
-
-        // populate filter-field select with 'any' + available base fields + custom
-        if (filterSelect) {
-            filterSelect.innerHTML = '';
-            const anyOpt = document.createElement('option'); anyOpt.value = 'any'; anyOpt.textContent = 'Texte'; filterSelect.appendChild(anyOpt);
-            available.forEach(key => {
-                const o = document.createElement('option'); o.value = key; o.textContent = baseLabels[key] || key; filterSelect.appendChild(o);
-            });
-            customKeys.forEach(k => {
-                const display = k.replace('data-custom-','').replace(/_/g,' ').replace(/\\w/g, c => c.toUpperCase());
-                const o = document.createElement('option'); o.value = k; o.textContent = display; filterSelect.appendChild(o);
-            });
-        }
-
-        function matchesFilter(item, field, value){
-            if (!value) return true;
-            const terms = value.toLowerCase().split(/\s+/).filter(Boolean);
-            let source = '';
-            if (field === 'any') {
-                source = item.textContent || '';
-            } else if (field && field.startsWith('data-custom-')) {
-                source = item.getAttribute(field) || '';
+    /* ---------- Wiring toolbar ---------- */
+    if (fieldSelect) {
+        fieldSelect.addEventListener('change', function(){
+            const val = this.value;
+            if (val === 'any') {
+                if (valueInput) valueInput.style.display = '';
+                if (valueSelect) valueSelect.style.display = 'none';
             } else {
-                source = item.getAttribute('data-' + field) || '';
-            }
-            source = source.toLowerCase();
-            return terms.every(t => source.indexOf(t) !== -1);
-        }
-
-        function applyAndSort(){
-            const sortSelect = acc.querySelector('.sort-select');
-            const filterField = acc.querySelector('.filter-field');
-            const filterValueInput = acc.querySelector('.filter-value-input');
-            const filterValueSelect = acc.querySelector('.filter-value-select');
-            const sortBy = sortSelect ? sortSelect.value : null;
-            const field = filterField ? filterField.value : 'any';
-            let value = '';
-            if (field === 'any') {
-                value = filterValueInput ? filterValueInput.value.trim() : '';
-            } else {
-                // if a select for values is visible use it
-                if (filterValueSelect && filterValueSelect.style.display !== 'none') {
-                    value = (filterValueSelect.value || '').trim();
-                } else {
-                    value = filterValueInput ? filterValueInput.value.trim() : '';
+                const set = valueMap[val] || new Set();
+                if (valueSelect) {
+                    valueSelect.innerHTML = '';
+                    const anyOpt = document.createElement('option');
+                    anyOpt.value = ''; anyOpt.textContent = '-- (tous) --';
+                    valueSelect.appendChild(anyOpt);
+                    Array.from(set).sort().forEach(v => {
+                        const o = document.createElement('option');
+                        o.value = v; o.textContent = v;
+                        valueSelect.appendChild(o);
+                    });
+                    valueSelect.style.display = '';
                 }
+                if (valueInput) valueInput.style.display = 'none';
             }
-
-            const its = items();
-            // filter
-            its.forEach(it => {
-                if (matchesFilter(it, field, value)) it.style.display = '';
-                else it.style.display = 'none';
-            });
-
-            // sort visible items
-            const visible = its.filter(i => i.style.display !== 'none');
-            visible.sort((a,b) => {
-                const getVal = (el, key) => {
-                    if (!key) return el.textContent.trim();
-                    if (key.startsWith('data-custom-')) return (el.getAttribute(key) || '').toLowerCase();
-                    return (el.getAttribute('data-' + key) || '').toLowerCase();
-                };
-                const va = getVal(a, sortBy);
-                const vb = getVal(b, sortBy);
-                const na = parseFloat(va.replace(/[^0-9.,-]/g,''));
-                const nb = parseFloat(vb.replace(/[^0-9.,-]/g,''));
-                if (!isNaN(na) && !isNaN(nb)) return na - nb;
-                if (va < vb) return -1;
-                if (va > vb) return 1;
-                return 0;
-            });
-            // append in order
-            const tbody = content.querySelector('tbody');
-            const parent = tbody || content;
-            visible.forEach(v => parent.appendChild(v));
-        }
-
-        // wire controls
-        const applyBtn = acc.querySelector('.btn-apply-filter');
-        const clearBtn = acc.querySelector('.btn-clear-filter');
-        const filterValueInputEl = acc.querySelector('.filter-value-input');
-        const filterValueSelectEl = acc.querySelector('.filter-value-select');
-
-        // when filter-field changes, switch between text input and select populated from valueMap
-        if (filterSelect) {
-            filterSelect.addEventListener('change', function(){
-                const val = this.value;
-                if (val === 'any') {
-                    if (filterValueInputEl) filterValueInputEl.style.display = 'inline-block';
-                    if (filterValueSelectEl) filterValueSelectEl.style.display = 'none';
-                } else {
-                    // populate select with unique values for the chosen key
-                    const key = val.startsWith('data-') ? val : ('data-' + val);
-                    const set = valueMap[key] || new Set();
-                    if (filterValueSelectEl) {
-                        filterValueSelectEl.innerHTML = '';
-                        const anyOpt = document.createElement('option'); anyOpt.value=''; anyOpt.textContent = '-- (tous) --'; filterValueSelectEl.appendChild(anyOpt);
-                        Array.from(set).sort().forEach(v => {
-                            const o = document.createElement('option'); o.value = v; o.textContent = v; filterValueSelectEl.appendChild(o);
-                        });
-                        filterValueSelectEl.style.display = 'inline-block';
-                    }
-                    if (filterValueInputEl) filterValueInputEl.style.display = 'none';
-                }
-            });
-            // trigger initial change to setup value control
-            filterSelect.dispatchEvent(new Event('change'));
-        }
-
-        if (applyBtn) applyBtn.addEventListener('click', applyAndSort);
-        if (clearBtn) clearBtn.addEventListener('click', function(){
-            const ff = acc.querySelector('.filter-field');
-            if (ff) ff.value = 'any';
-            if (filterValueInputEl) filterValueInputEl.value = '';
-            if (filterValueSelectEl) { filterValueSelectEl.innerHTML = ''; filterValueSelectEl.style.display = 'none'; }
-            if (filterSelect) filterSelect.dispatchEvent(new Event('change'));
-            applyAndSort();
+            applyToolbar();
         });
-        const sortSel = acc.querySelector('.sort-select');
-        if (sortSel) sortSel.addEventListener('change', applyAndSort);
+    }
+    if (applyBtn) applyBtn.addEventListener('click', applyToolbar);
+    if (valueInput) valueInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyToolbar(); } });
+    if (valueSelect) valueSelect.addEventListener('change', applyToolbar);
+    if (clearBtn) clearBtn.addEventListener('click', function(){
+        if (fieldSelect) { fieldSelect.value = 'any'; fieldSelect.dispatchEvent(new Event('change')); }
+        if (valueInput) valueInput.value = '';
+        if (valueSelect) { valueSelect.innerHTML = ''; valueSelect.style.display = 'none'; }
+        if (sortSelect) sortSelect.value = '';
+        applyToolbar();
     });
+    if (sortSelect) sortSelect.addEventListener('change', applyToolbar);
+
+    applyToolbar();
 });
 </script>
-
 {% endblock %}

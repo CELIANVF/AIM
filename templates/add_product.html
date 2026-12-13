@@ -2,6 +2,9 @@
 
 {% from "_icons.html" import icon %}
 {% block title %}Ajouter Produit{% endblock %}
+{% block breadcrumbs %}
+  <nav class="breadcrumb"><a href="/">Accueil</a> › <a href="/products">Produits</a> › <span>Ajouter</span></nav>
+{% endblock %}
 
 {% block content %}
 <div class="header-with-actions">
@@ -14,7 +17,7 @@
 
 <div class="form-card">
     <form method="post">
-        <div class="form-row">
+        <div class="form-grid-2">
             <div class="form-group">
                 <label>Catégorie *</label>
                 <select name="category_id" id="category_select" required>
@@ -32,51 +35,44 @@
                 <label>Marque</label>
                 <input type="text" name="brand" placeholder="Ex: Hoyt, Samick...">
             </div>
+            <div class="form-group form-group--full">
+                <label>Code (étiquette)</label>
+                <input type="text" name="tag" id="tag_input" value="{{ prefill.tag if prefill else '' }}"
+                    placeholder="Laisser vide : code auto selon la catégorie"
+                    style="text-transform:uppercase;font-family:ui-monospace,monospace;letter-spacing:0.02em">
+                <small class="muted" id="tag_hint">
+                    Préfixes :
+                    {% for item in tag_prefix_legend %}<code>{{ item.prefix }}</code> {{ item.name }}{% if not loop.last %}, {% endif %}{% endfor %}
+                    — arcs : <code>A</code>.
+                </small>
+            </div>
+            <div class="form-group">
+                <label>État</label>
+                <select name="state">
+                    <option value="stock"><span class="with-icon">{{ icon("check", 14) }} Disponible</span></option>
+                    <option value="broken"><span class="with-icon">{{ icon("x", 14) }} Cassé / Hors service</span></option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Modèle</label>
+                <input type="text" name="model" placeholder="Ex: Formula, Nexus...">
+            </div>
+            <div id="size_field" style="display: none;" class="form-group">
+                <label>Taille</label>
+                <input type="text" name="size" placeholder="Ex: M, L, 28...">
+            </div>
+            <div id="power_field" style="display: none;" class="form-group">
+                <label>Puissance</label>
+                <input type="text" name="power" placeholder="Ex: 20#, 25#...">
+            </div>
+            <div id="custom_fields" class="form-group form-group--full"></div>
+            <div class="form-group form-group--full">
+                <label>Commentaires</label>
+                <textarea name="comments" placeholder="Notes ou remarques supplémentaires..."></textarea>
+            </div>
         </div>
 
-        <div class="form-group">
-            <label>Code (étiquette)</label>
-            <input type="text" name="tag" id="tag_input" value="{{ prefill.tag if prefill else '' }}"
-                placeholder="Laisser vide : code auto selon la catégorie"
-                style="text-transform:uppercase;font-family:ui-monospace,monospace;letter-spacing:0.02em">
-            <small class="muted" id="tag_hint">
-                Préfixes :
-                {% for item in tag_prefix_legend %}<code>{{ item.prefix }}</code> {{ item.name }}{% if not loop.last %}, {% endif %}{% endfor %}
-                — arcs : <code>A</code>.
-            </small>
-        </div>
-
-        <div class="form-group">
-            <label>État</label>
-            <select name="state">
-                <option value="stock"><span class="with-icon">{{ icon("check", 14) }} Disponible</span></option>
-                <option value="broken"><span class="with-icon">{{ icon("x", 14) }} Cassé / Hors service</span></option>
-            </select>
-        </div>
-
-        <div id="size_field" style="display: none;" class="form-group">
-            <label>Taille</label>
-            <input type="text" name="size" placeholder="Ex: M, L, 28...">
-        </div>
-
-        <div id="power_field" style="display: none;" class="form-group">
-            <label>Puissance</label>
-            <input type="text" name="power" placeholder="Ex: 20#, 25#...">
-        </div>
-
-        <div id="model_field" class="form-group">
-            <label>Modèle</label>
-            <input type="text" name="model" placeholder="Ex: Formula, Nexus...">
-        </div>
-
-        <div class="form-group">
-            <label>Commentaires</label>
-            <textarea name="comments" placeholder="Notes ou remarques supplémentaires..."></textarea>
-        </div>
-
-        <div id="custom_fields"></div>
-
-        <div class="action-group" style="margin-top:24px;padding-top:24px;border-top:1px solid var(--border)">
+        <div class="form-sticky-bar">
             <button class="btn btn-primary" type="submit"><span class="with-icon">{{ icon("check", 16) }} Ajouter le produit</span></button>
             <a href="/products" class="btn btn-outline">Annuler</a>
         </div>
